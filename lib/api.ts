@@ -1,15 +1,16 @@
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '')
-const STORAGE_KEY = 'ff.at'
-
-let accessToken: string | null =
-  typeof window !== 'undefined' ? window.localStorage.getItem(STORAGE_KEY) : null
+let accessToken: string | null = null
 let refreshPromise: Promise<boolean> | null = null
+const accessTokenListeners = new Set<(token: string | null) => void>()
 
 export function setAccessToken(token: string | null) {
+  if (accessToken === token) return
   accessToken = token
-  if (typeof window === 'undefined') return
-  if (token) window.localStorage.setItem(STORAGE_KEY, token)
-  else window.localStorage.removeItem(STORAGE_KEY)
+  for (const listener of accessTokenListeners) listener(token)
+}
+export function subscribeToAccessToken(listener: (token: string | null) => void) {
+  accessTokenListeners.add(listener)
+  return () => accessTokenListeners.delete(listener)
 }
 export function getAccessToken() { return accessToken }
 export function getApiUrl() { return API_URL }

@@ -1,33 +1,17 @@
 import { api, getApiUrl, getAccessToken, setAccessToken } from './api'
+import { disconnectSocket } from './socket'
 import { useAuthStore } from '@/store/auth'
 
 type AuthUser = { id: string; name: string; role: string; plan: string; email?: string; phone?: string }
-type AuthResponse = { accessToken: string; user: AuthUser; isNewUser: boolean }
-
 function persist(user: AuthUser, accessToken: string) {
   setAccessToken(accessToken)
-  useAuthStore.getState().setSession(user as never, accessToken)
-}
-
-export async function sendOtp(phone: string) {
-  return api<{ ok: boolean; resendInSeconds: number }>('/auth/send-otp', { method: 'POST', body: JSON.stringify({ phone }) })
-}
-
-export async function verifyOtp(phone: string, otp: string) {
-  const result = await api<AuthResponse>('/auth/verify-otp', { method: 'POST', body: JSON.stringify({ phone, otp }) })
-  persist(result.user, result.accessToken)
-  return result
-}
-
-export async function firebaseVerify(idToken: string) {
-  const result = await api<AuthResponse>('/auth/firebase-verify', { method: 'POST', body: JSON.stringify({ idToken }) })
-  persist(result.user, result.accessToken)
-  return result
+  useAuthStore.getState().setSession(user as never)
 }
 
 export async function logout() {
   try { await api('/auth/logout', { method: 'POST' }) } catch { /* ignore */ }
   setAccessToken(null)
+  disconnectSocket()
   useAuthStore.getState().clearSession()
 }
 
