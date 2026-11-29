@@ -50,3 +50,8 @@ export function playStepSound() {
   tone(523, 0, 0.08, 0.018)
   tone(659, 0.07, 0.12, 0.016)
 }
+
+export function playPageSound() {
+  tone(392, 0, 0.08, 0.018)
+  tone(523, 0.06, 0.12, 0.018)
+}
