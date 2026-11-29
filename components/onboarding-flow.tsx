@@ -41,6 +41,7 @@ function Sticker({ children, selected, onClick, tone = 'paper' }: { children: Re
 export function OnboardingFlow() {
   const router = useRouter()
   const userId = useAuthStore((state) => state.user?.id)
+  const userDraftKey = userId ? `${draftKey}:${userId}` : null
   const [index, setIndex] = useState(0)
   const [data, setData] = useState<OnboardingData>(initialData)
   const [direction, setDirection] = useState(1)
@@ -56,28 +57,39 @@ export function OnboardingFlow() {
   const progress = index === steps.length - 1 ? 100 : Math.round((index / (steps.length - 1)) * 100)
 
   useEffect(() => {
+    if (!userId || !userDraftKey) return
+    setDraftReady(false)
+    setResumeReady(false)
+    setHasLocalDraft(false)
+    setData(initialData)
+    setIndex(0)
     try {
-      const saved = localStorage.getItem(draftKey)
-      if (saved) {
-        const draft = JSON.parse(saved) as { index?: number; data?: Partial<OnboardingData> }
+      const saved = localStorage.getItem(userDraftKey)
+      const legacyDraft = saved ? null : localStorage.getItem(draftKey)
+      const draftContent = saved ?? legacyDraft
+      if (draftContent) {
+        const draft = JSON.parse(draftContent) as { index?: number; data?: Partial<OnboardingData> }
         if (draft.data) {
           setHasLocalDraft(true)
           setData({ ...initialData, ...draft.data, photos: [], uploadedPhotos: draft.data.uploadedPhotos ?? [] })
           setIndex(Math.max(0, Math.min(steps.length - 1, draft.index ?? 0)))
+          if (!saved) localStorage.setItem(userDraftKey, draftContent)
         }
       }
+      localStorage.removeItem(draftKey)
     } catch {
+      localStorage.removeItem(userDraftKey)
       localStorage.removeItem(draftKey)
     } finally {
       setDraftReady(true)
     }
-  }, [])
+  }, [userDraftKey, userId])
 
   useEffect(() => {
-    if (!resumeReady) return
-    if (step === 'done') { localStorage.removeItem(draftKey); return }
-    localStorage.setItem(draftKey, JSON.stringify({ index, data: { ...data, photos: [] } }))
-  }, [data, index, resumeReady, step])
+    if (!resumeReady || !userId || !userDraftKey) return
+    if (step === 'done') { localStorage.removeItem(userDraftKey); return }
+    localStorage.setItem(userDraftKey, JSON.stringify({ index, data: { ...data, photos: [] } }))
+  }, [data, index, resumeReady, step, userDraftKey, userId])
 
   useEffect(() => {
     if (!draftReady || !userId) return
