@@ -1,4 +1,5 @@
 import { api, isDemoMode, setAccessToken } from './api'
+import { saveDemoSession } from './auth-api'
 import { useAuthStore } from '@/store/auth'
 import { mockUser } from './mocks'
 
@@ -9,6 +10,7 @@ function signInAsDemo() {
   const user = { ...mockUser, plan: 'FREE' }
   setAccessToken(accessToken)
   useAuthStore.getState().setSession(user as never)
+  saveDemoSession(user)
   return { accessToken, user, isNewUser: false }
 }
 

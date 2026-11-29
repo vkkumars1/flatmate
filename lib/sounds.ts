@@ -40,6 +40,17 @@ export function playLoginSound() {
   tone(587, 0.1, 0.2, 0.025)
 }
 
+export function playWelcomeSound() {
+  tone(392, 0, 0.16, 0.03)
+  tone(523, 0.11, 0.2, 0.03)
+  tone(659, 0.23, 0.28, 0.025)
+}
+
+export function playStepSound() {
+  tone(523, 0, 0.08, 0.018)
+  tone(659, 0.07, 0.12, 0.016)
+}
+
 export function playPageSound() {
   tone(392, 0, 0.08, 0.018)
   tone(523, 0.06, 0.12, 0.018)
