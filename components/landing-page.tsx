@@ -28,7 +28,7 @@ function MagneticButton({ children, href, tomato = false }: { children: React.Re
   return <motion.div style={{ x: sx, y: sy }} onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); x.set((e.clientX - (r.left + r.width / 2)) * .15); y.set((e.clientY - (r.top + r.height / 2)) * .15) }} onMouseLeave={() => { x.set(0); y.set(0) }}><Link href={href} className={`inline-flex items-center gap-2 border-2 border-[#111] px-5 py-4 font-mono text-[10px] font-bold uppercase shadow-[5px_5px_0_#111] transition-all hover:shadow-[2px_2px_0_#111] ${tomato ? 'bg-[#ff4d2e] text-white' : 'bg-[#c8ff3d] text-[#111]'}`}>{children}<ArrowUpRight size={15} /></Link></motion.div>
 }
 
-function Sticker({ children, className = '', color = 'bg-white' }: { children: React.ReactNode; className?: string; color?: string }) { return <div className={`absolute border-2 border-[#111] px-3 py-2 font-mono text-[10px] font-bold uppercase shadow-[4px_4px_0_#111] ${color} ${className}`}>{children}</div> }
+function Sticker({ children, className = '', color = 'bg-white' }: { children: React.ReactNode; className?: string; color?: string }) { return <div className={`hero-sticker absolute border-2 border-[#111] px-3 py-2 font-mono text-[10px] font-bold uppercase shadow-[4px_4px_0_#111] ${color} ${className}`}>{children}</div> }
 
 function Hero() {
   const reduce = useReducedMotion()

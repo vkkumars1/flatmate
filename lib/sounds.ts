@@ -30,6 +30,11 @@ export function playMatchSound() {
   tone(784, 0.27, 0.32)
 }
 
+export function playMessageSound(incoming = false) {
+  tone(incoming ? 740 : 520, 0, 0.09, incoming ? 0.025 : 0.018)
+  if (incoming) tone(880, 0.08, 0.11, 0.018)
+}
+
 export function playLoginSound() {
   tone(440, 0, 0.12, 0.025)
   tone(587, 0.1, 0.2, 0.025)

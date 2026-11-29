@@ -8,7 +8,7 @@ function signInAsDemo() {
   const accessToken = 'demo-session'
   const user = { ...mockUser, plan: 'FREE' }
   setAccessToken(accessToken)
-  useAuthStore.getState().setSession(user as never, accessToken)
+  useAuthStore.getState().setSession(user as never)
   return { accessToken, user, isNewUser: false }
 }
 
@@ -27,7 +27,7 @@ export async function signUpWithEmail(email: string, password: string, name?: st
     body: JSON.stringify({ email: email.trim().toLowerCase(), password, ...(name ? { name } : {}) }),
   })
   setAccessToken(result.accessToken)
-  useAuthStore.getState().setSession(result.user as never, result.accessToken)
+  useAuthStore.getState().setSession(result.user as never)
   return result
 }
 
@@ -43,7 +43,7 @@ export async function signInWithEmail(email: string, password: string) {
     body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
   })
   setAccessToken(result.accessToken)
-  useAuthStore.getState().setSession(result.user as never, result.accessToken)
+  useAuthStore.getState().setSession(result.user as never)
   return result
 }
 
