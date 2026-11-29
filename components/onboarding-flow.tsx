@@ -192,6 +192,7 @@ export function OnboardingFlow() {
     }
   }
 
+  const skipPhotos = () => { if (uploadingPhotos) return; setErrors({}); setDirection(1); setIndex((current) => current + 1) }
   const back = () => { if (index === 0 || saving || uploadingPhotos) return; setDirection(-1); setIndex((current) => current - 1) }
 
   return <main className="min-h-screen bg-[#f4efe6] text-[#111]">
@@ -212,7 +213,7 @@ export function OnboardingFlow() {
         {step === 'done' && <div className="text-center"><div className="mx-auto mb-8 grid h-24 w-24 place-items-center rounded-full border-2 border-black bg-[#c8ff3d]"><PartyPopper size={42} /></div><h1 className="font-display text-5xl font-black md:text-7xl">Profile ready.</h1><p className="mx-auto mt-4 max-w-md text-lg">We’re finding the people who will make home feel like home.</p>{saving && <p className="mt-5 font-mono text-sm">Saving your profile...</p>}</div>}</div>
       </motion.section></AnimatePresence>
     </div>
-    {step !== 'done' && <div className="sticky bottom-0 border-t-2 border-black bg-[#f4efe6]/95 px-4 py-4 backdrop-blur md:px-8"><div className="mx-auto flex max-w-3xl justify-end"><div className="flex items-center gap-4"><p className="text-xs font-medium text-[#111]/65" aria-live="polite">{errors._save ?? (saveStatus === 'saving' || saving ? 'Saving your progress…' : saveStatus === 'saved' ? 'Saved as you go' : '')}</p><button type="button" onClick={next} disabled={saving || uploadingPhotos} className="flex min-h-12 items-center gap-2 rounded-full border-2 border-black bg-[#ff4d2e] px-6 py-3 font-bold text-white shadow-[4px_4px_0_#111] transition-all hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff4d2e] disabled:cursor-not-allowed disabled:opacity-60">{saving || uploadingPhotos ? 'Saving…' : index === steps.length - 2 ? 'Finish profile' : 'Next'} <ChevronRight size={18} /></button></div></div></div>}
+    {step !== 'done' && <div className="sticky bottom-0 border-t-2 border-black bg-[#f4efe6]/95 px-4 py-4 backdrop-blur md:px-8"><div className="mx-auto flex max-w-3xl justify-end"><div className="flex items-center gap-4"><p className="text-xs font-medium text-[#111]/65" aria-live="polite">{errors._save ?? (saveStatus === 'saving' || saving ? 'Saving your progress…' : saveStatus === 'saved' ? 'Saved as you go' : '')}</p>{step === 'photos' && !data.uploadedPhotos.length && <button type="button" onClick={skipPhotos} disabled={uploadingPhotos} className="min-h-12 rounded-full px-4 py-3 text-sm font-bold underline underline-offset-4 disabled:opacity-60">Skip for now</button>}<button type="button" onClick={next} disabled={saving || uploadingPhotos} className="flex min-h-12 items-center gap-2 rounded-full border-2 border-black bg-[#ff4d2e] px-6 py-3 font-bold text-white shadow-[4px_4px_0_#111] transition-all hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff4d2e] disabled:cursor-not-allowed disabled:opacity-60">{saving || uploadingPhotos ? 'Saving…' : index === steps.length - 2 ? 'Finish profile' : 'Next'} <ChevronRight size={18} /></button></div></div></div>}
   </main>
 }
 
