@@ -2,11 +2,12 @@
 
 import { useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
-import { Lock, Mail, UserRound } from 'lucide-react'
+import { ArrowRight, Lock, Mail, Sparkles, UserRound } from 'lucide-react'
+import { motion, useReducedMotion } from 'framer-motion'
 import { useAuthStore } from '@/store/auth'
 import { DEMO_ACCOUNT, signInEmail, signUpEmail } from '@/lib/email-auth'
 import { isDemoMode } from '@/lib/api'
-import { playLoginSound } from '@/lib/sounds'
+import { playWelcomeSound } from '@/lib/sounds'
 
 const PUBLIC_PREFIXES = ['/', '/waking-up']
 
@@ -27,8 +28,31 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [welcomeName, setWelcomeName] = useState<string | null>(null)
+  const reduceMotion = useReducedMotion()
 
-  if (isPublic(pathname) || user) return <>{children}</>
+  if (isPublic(pathname)) return <>{children}</>
+  if (user && welcomeName) return (
+    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-[#f4efe6] px-5 py-12 text-[#111]">
+      <div aria-hidden="true" className="pointer-events-none absolute -left-24 top-16 size-72 rounded-full bg-[#c8ff3d]/50 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -right-16 size-80 rounded-full bg-[#bfe3ff]/70 blur-3xl" />
+      <motion.section
+        initial={reduceMotion ? false : { opacity: 0, y: 28, rotateX: -12, scale: 0.94 }}
+        animate={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 90, damping: 16 }}
+        style={{ transformPerspective: 1000 }}
+        className="relative w-full max-w-xl rounded-[2rem] border-2 border-[#111] bg-white/80 p-8 text-center shadow-[10px_10px_0_#111] backdrop-blur-xl sm:p-12"
+      >
+        <motion.div aria-hidden="true" animate={reduceMotion ? undefined : { rotate: [0, -8, 8, 0], y: [0, -5, 0] }} transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }} className="mx-auto mb-8 grid size-20 place-items-center rounded-3xl border-2 border-[#111] bg-[#c8ff3d] shadow-[5px_5px_0_#111]"><Sparkles size={34} aria-hidden="true" /></motion.div>
+        <p className="font-mono text-[10px] font-bold uppercase tracking-[.22em] text-[#111]/55">Flatfit · a new chapter</p>
+        <h1 className="mt-4 font-display text-5xl font-black leading-[.92] tracking-[-.06em] sm:text-7xl">You&apos;re in,<br /><span className="text-[#ff4d2e]">{welcomeName}.</span></h1>
+        <p className="mx-auto mt-5 max-w-sm text-base leading-relaxed text-[#111]/65">Your next great flatmate story starts right here.</p>
+        <motion.button type="button" onClick={() => { playWelcomeSound(); setWelcomeName(null) }} whileHover={reduceMotion ? undefined : { scale: 1.06, rotate: -2 }} whileTap={reduceMotion ? undefined : { scale: 0.95 }} aria-label="Continue to Flatfit" className="mx-auto mt-9 grid size-16 place-items-center rounded-full border-2 border-[#111] bg-[#ff4d2e] text-white shadow-[4px_4px_0_#111] transition-shadow hover:shadow-[2px_2px_0_#111] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#111]"><ArrowRight size={28} aria-hidden="true" /></motion.button>
+        <p className="mt-3 font-mono text-[10px] uppercase tracking-widest text-[#111]/50">Tap to step inside</p>
+      </motion.section>
+    </main>
+  )
+  if (user) return <>{children}</>
   if (!sessionHydrated) return <div className="grid min-h-[60vh] place-items-center bg-[#f4efe6] px-6 text-center font-mono text-xs uppercase tracking-[0.16em] text-[#111]/60" role="status">Restoring your session…</div>
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -40,9 +64,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     }
     try {
       setBusy(true)
-      if (mode === 'signup') await signUpEmail(email, password, name.trim())
-      else await signInEmail(email, password)
-      playLoginSound()
+      const session = mode === 'signup'
+        ? await signUpEmail(email, password, name.trim())
+        : await signInEmail(email, password)
+      setWelcomeName(session.user.name || name.trim() || 'friend')
+      playWelcomeSound()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Authentication failed. Please try again.')
     } finally {
@@ -54,8 +80,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     setError(null)
     try {
       setBusy(true)
-      await signInEmail(DEMO_ACCOUNT.email, DEMO_ACCOUNT.password)
-      playLoginSound()
+      const session = await signInEmail(DEMO_ACCOUNT.email, DEMO_ACCOUNT.password)
+      setWelcomeName(session.user.name || 'friend')
+      playWelcomeSound()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Demo sign-in failed')
     } finally {

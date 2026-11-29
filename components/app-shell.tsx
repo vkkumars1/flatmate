@@ -5,7 +5,8 @@ import Lenis from 'lenis'
 import { Compass, Heart, UserRound, LogOut } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import { playStepSound } from '@/lib/sounds'
 import { AuthGate } from './auth-gate'
 import { useAuthStore } from '@/store/auth'
 import { logout } from '@/lib/auth-api'
@@ -95,7 +96,14 @@ function TabBar() {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+  const previousPathname = useRef(pathname)
   const reduce = useReducedMotion()
+  useEffect(() => {
+    if (previousPathname.current !== pathname) {
+      playStepSound()
+      previousPathname.current = pathname
+    }
+  }, [pathname])
   useEffect(() => {
     if (reduce) return
     const lenis = new Lenis({ duration: 1.1 })
@@ -116,10 +124,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <AnimatePresence mode="wait">
         <motion.main
           key={pathname}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: reduce ? 0 : 0.2 }}
+          initial={reduce ? false : { opacity: 0, y: 14, rotateX: -1.5 }}
+          animate={{ opacity: 1, y: 0, rotateX: 0 }}
+          exit={reduce ? undefined : { opacity: 0, y: -8, rotateX: 1 }}
+          style={{ transformPerspective: 1200 }}
+          transition={{ duration: reduce ? 0 : 0.36, ease: [0.22, 1, 0.36, 1] }}
         >
           <AuthGate>{children}</AuthGate>
         </motion.main>

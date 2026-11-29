@@ -183,17 +183,24 @@ export async function saveDealBreakers(items: string[]) {
 
 export async function uploadPhoto(file: File, purpose: 'profile' | 'listing') {
   if (USE_MOCKS) throw new Error('Photo uploads need an account connection.')
-  const signed = await api<{ uploadUrl: string; path: string; publicUrl: string }>('/me/photos/upload-url', {
+  const signed = await api<{ uploadUrl?: string; signedUrl?: string; signedURL?: string; path?: string; publicUrl?: string; url?: string }>('/me/photos/upload-url', {
     method: 'POST',
     body: JSON.stringify({ fileType: file.type, fileSize: file.size, purpose }),
   })
-  const response = await fetch(signed.uploadUrl, {
+  const uploadUrl = signed.uploadUrl ?? signed.signedUrl ?? signed.signedURL
+  if (!uploadUrl || !signed.path || !(signed.publicUrl ?? signed.url)) {
+    throw new Error('The photo service returned an incomplete upload link. Please try again or skip photos for now.')
+  }
+  const response = await fetch(uploadUrl, {
     method: 'PUT',
     headers: { 'Content-Type': file.type, 'x-upsert': 'true' },
     body: file,
   })
-  if (!response.ok) throw new Error('Photo upload failed. Please try again.')
-  return { path: signed.path, publicUrl: signed.publicUrl }
+  if (!response.ok) {
+    const detail = await response.json().catch(() => null) as { message?: string; error?: string } | null
+    throw new Error(detail?.message ?? detail?.error ?? 'Photo upload failed. Please try again or skip photos for now.')
+  }
+  return { path: signed.path, publicUrl: signed.publicUrl ?? signed.url! }
 }
 
 export function clearInMemoryStore() {
