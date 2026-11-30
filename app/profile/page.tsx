@@ -1,2 +1,6 @@
+// Profile route. It renders the user's own profile page.
 import { ProfilePage } from '@/components/profile-page'
-export default function ProfileRoute() { return <ProfilePage /> }
+/** Page at /profile. */
+export default function ProfileRoute() {
+  return <ProfilePage />
+}

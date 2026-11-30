@@ -1,5 +1,8 @@
 'use client'
 
+// The frame around every signed in page: top navbar on desktop, bottom tab bar on mobile,
+// smooth scrolling, and the auth gate that guards the page content.
+
 import { useReducedMotion } from 'framer-motion'
 import useSWR from 'swr'
 import Lenis from 'lenis'
@@ -13,34 +16,54 @@ import { AuthGate } from './auth-gate'
 import { useAuthStore } from '@/store/auth'
 import { logout } from '@/lib/auth-api'
 
+// Main navigation links, shared by the desktop navbar and the mobile tab bar.
 const tabs = [
   { label: 'Discover', href: '/discover', icon: Compass },
   { label: 'Matches', href: '/matches', icon: Heart },
   { label: 'Profile', href: '/profile', icon: UserRound },
 ]
 
-/** Live match count for the Matches tab badge: refetches on socket match / block / unblock events. */
+/** Live match count for the Matches tab badge. It refetches on socket match, block and unblock events. */
 function useMatchCount() {
   const user = useAuthStore((s) => s.user)
-  const { data, mutate } = useSWR(user ? ['match-count', user.id] : null, async () => (await getMatches()).length, { refreshInterval: 30000 })
+  const { data, mutate } = useSWR(
+    user ? ['match-count', user.id] : null,
+    async () => (await getMatches()).length,
+    { refreshInterval: 30000 },
+  )
+  // Refresh the count whenever a match is made, or someone is blocked or unblocked.
   useEffect(() => {
     if (!user) return
     const socket = getSocket()
-    const refresh = () => { void mutate() }
+    const refresh = () => {
+      void mutate()
+    }
     for (const event of ['match', 'blocked', 'unblocked']) socket.on(event, refresh)
-    return () => { for (const event of ['match', 'blocked', 'unblocked']) socket.off(event, refresh) }
+    return () => {
+      for (const event of ['match', 'blocked', 'unblocked']) socket.off(event, refresh)
+    }
   }, [user, mutate])
-  return user ? data ?? 0 : 0
+  return user ? (data ?? 0) : 0
 }
 
+/** Small red badge with the match count. Hidden when the count is zero, capped at 99+. */
 function CountBadge({ count, className = '' }: { count: number; className?: string }) {
   if (!count) return null
-  return <span aria-label={`${count} matches`} className={`grid min-w-[18px] place-items-center rounded-full border-2 border-[#111] bg-[#ff4d2e] px-1 font-mono text-[9px] font-black leading-[14px] text-white ${className}`}>{count > 99 ? '99+' : count}</span>
+  return (
+    <span
+      aria-label={`${count} matches`}
+      className={`grid min-w-[18px] place-items-center rounded-full border-2 border-[#111] bg-[#ff4d2e] px-1 font-mono text-[9px] font-black leading-[14px] text-white ${className}`}
+    >
+      {count > 99 ? '99+' : count}
+    </span>
+  )
 }
 
+/** Log out button when signed in, or a Sign in link when not. */
 function AuthButton() {
   const user = useAuthStore((s) => s.user)
   const router = useRouter()
+  // Ends the session and sends the user back to the landing page.
   async function handleLogout() {
     await logout()
     router.push('/')
@@ -66,6 +89,7 @@ function AuthButton() {
   )
 }
 
+/** Desktop top bar with the logo, the Discover and Matches links, and the auth button. */
 function Navbar() {
   const pathname = usePathname()
   const matchCount = useMatchCount()
@@ -75,6 +99,7 @@ function Navbar() {
         flat<span className="text-[#ff4d2e]">fit</span>
         <sup className="ml-1 align-top font-mono text-[9px] tracking-normal">IN</sup>
       </Link>
+      {/* Links are hidden on mobile, where the bottom tab bar takes over */}
       <nav className="hidden items-center gap-7 md:flex">
         {tabs.slice(0, 2).map((tab) => (
           <Link
@@ -86,7 +111,10 @@ function Navbar() {
                 : ''
             }`}
           >
-            <span className="inline-flex items-center gap-1.5">{tab.label}{tab.href === '/matches' && <CountBadge count={matchCount} />}</span>
+            <span className="inline-flex items-center gap-1.5">
+              {tab.label}
+              {tab.href === '/matches' && <CountBadge count={matchCount} />}
+            </span>
           </Link>
         ))}
         <AuthButton />
@@ -95,6 +123,7 @@ function Navbar() {
   )
 }
 
+/** Mobile bottom tab bar. Hidden during onboarding so the user can focus on the steps. */
 function TabBar() {
   const pathname = usePathname()
   const matchCount = useMatchCount()
@@ -109,7 +138,10 @@ function TabBar() {
             pathname.startsWith(href) ? 'text-[#ff4d2e]' : ''
           }`}
         >
-          <span className="relative"><Icon size={18} strokeWidth={2.5} />{href === '/matches' && <CountBadge count={matchCount} className="absolute -right-3 -top-2" />}</span>
+          <span className="relative">
+            <Icon size={18} strokeWidth={2.5} />
+            {href === '/matches' && <CountBadge count={matchCount} className="absolute -right-3 -top-2" />}
+          </span>
           <span>{label}</span>
         </Link>
       ))}
@@ -117,8 +149,10 @@ function TabBar() {
   )
 }
 
+/** Page layout used by all app routes: navbar, guarded page content, and mobile tab bar. */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const reduce = useReducedMotion()
+  // Turn on Lenis smooth scrolling, unless the user prefers reduced motion.
   useEffect(() => {
     if (reduce) return
     const lenis = new Lenis({ duration: 1.1 })
@@ -133,8 +167,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       lenis.destroy()
     }
   }, [reduce])
-  // why: page transitions + sound live in app/template.tsx only. A second animated wrapper here doubled the
-  // sound and left a permanent CSS perspective, which breaks position:fixed overlays (match popup, paywall).
+  // Page transitions and their sound live only in app/template.tsx. A second animated wrapper here played the
+  // sound twice and left a permanent CSS perspective, which breaks position:fixed overlays (match popup, paywall).
   return (
     <div className="min-h-screen overflow-x-hidden">
       <Navbar />

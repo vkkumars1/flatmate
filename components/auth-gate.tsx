@@ -1,5 +1,8 @@
 'use client'
 
+// Protects private pages. If nobody is signed in, it blurs the page and shows a log in / sign up card.
+// After a successful sign in it shows a short welcome screen before letting the user through.
+
 import { useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { ArrowRight, Lock, Mail, Sparkles, UserRound } from 'lucide-react'
@@ -9,14 +12,21 @@ import { DEMO_ACCOUNT, signInEmail, signUpEmail } from '@/lib/email-auth'
 import { isDemoMode } from '@/lib/api'
 import { playWelcomeSound } from '@/lib/sounds'
 
+// Pages anyone can open without signing in.
 const PUBLIC_PREFIXES = ['/', '/waking-up']
 
+// Which tab of the auth card is active.
 type Mode = 'signin' | 'signup'
 
+// Returns true when the current path does not need a signed in user.
 function isPublic(pathname: string) {
   return pathname === '/' || PUBLIC_PREFIXES.some((prefix) => prefix !== '/' && pathname.startsWith(prefix))
 }
 
+/**
+ * Wraps the app content and decides what to show:
+ * the page itself, a welcome screen, a loading message, or the auth card.
+ */
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
@@ -31,42 +41,97 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const [welcomeName, setWelcomeName] = useState<string | null>(null)
   const reduceMotion = useReducedMotion()
 
+  // Public pages render straight away.
   if (isPublic(pathname)) return <>{children}</>
-  if (user && welcomeName) return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-[#f4efe6] px-5 py-12 text-[#111]">
-      <div aria-hidden="true" className="pointer-events-none absolute -left-24 top-16 size-72 rounded-full bg-[#c8ff3d]/50 blur-3xl" />
-      <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -right-16 size-80 rounded-full bg-[#bfe3ff]/70 blur-3xl" />
-      <motion.section
-        initial={reduceMotion ? false : { opacity: 0, y: 28, rotateX: -12, scale: 0.94 }}
-        animate={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
-        transition={{ type: 'spring', stiffness: 90, damping: 16 }}
-        style={{ transformPerspective: 1000 }}
-        className="relative w-full max-w-xl rounded-[2rem] border-2 border-[#111] bg-white/80 p-8 text-center shadow-[10px_10px_0_#111] backdrop-blur-xl sm:p-12"
-      >
-        <motion.div aria-hidden="true" animate={reduceMotion ? undefined : { rotate: [0, -8, 8, 0], y: [0, -5, 0] }} transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }} className="mx-auto mb-8 grid size-20 place-items-center rounded-3xl border-2 border-[#111] bg-[#c8ff3d] shadow-[5px_5px_0_#111]"><Sparkles size={34} aria-hidden="true" /></motion.div>
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[.22em] text-[#111]/55">Flatfit · a new chapter</p>
-        <h1 className="mt-4 font-display text-5xl font-black leading-[.92] tracking-[-.06em] sm:text-7xl">You&apos;re in,<br /><span className="text-[#ff4d2e]">{welcomeName}.</span></h1>
-        <p className="mx-auto mt-5 max-w-sm text-base leading-relaxed text-[#111]/65">Your next great flatmate story starts right here.</p>
-        <motion.button type="button" onClick={() => { playWelcomeSound(); setWelcomeName(null) }} whileHover={reduceMotion ? undefined : { scale: 1.06, rotate: -2 }} whileTap={reduceMotion ? undefined : { scale: 0.95 }} aria-label="Continue to Flatfit" className="mx-auto mt-9 grid size-16 place-items-center rounded-full border-2 border-[#111] bg-[#ff4d2e] text-white shadow-[4px_4px_0_#111] transition-shadow hover:shadow-[2px_2px_0_#111] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#111]"><ArrowRight size={28} aria-hidden="true" /></motion.button>
-        <p className="mt-3 font-mono text-[10px] uppercase tracking-widest text-[#111]/50">Tap to step inside</p>
-      </motion.section>
-    </main>
-  )
+  // Just signed in: show a friendly welcome screen first.
+  if (user && welcomeName)
+    return (
+      <main className="relative grid min-h-screen place-items-center overflow-hidden bg-[#f4efe6] px-5 py-12 text-[#111]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-24 top-16 size-72 rounded-full bg-[#c8ff3d]/50 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 -right-16 size-80 rounded-full bg-[#bfe3ff]/70 blur-3xl"
+        />
+        {/* Welcome card: icon, greeting with the user name, and a continue button */}
+        <motion.section
+          initial={reduceMotion ? false : { opacity: 0, y: 28, rotateX: -12, scale: 0.94 }}
+          animate={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
+          transition={{ type: 'spring', stiffness: 90, damping: 16 }}
+          style={{ transformPerspective: 1000 }}
+          className="relative w-full max-w-xl rounded-[2rem] border-2 border-[#111] bg-white/80 p-8 text-center shadow-[10px_10px_0_#111] backdrop-blur-xl sm:p-12"
+        >
+          <motion.div
+            aria-hidden="true"
+            animate={reduceMotion ? undefined : { rotate: [0, -8, 8, 0], y: [0, -5, 0] }}
+            transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+            className="mx-auto mb-8 grid size-20 place-items-center rounded-3xl border-2 border-[#111] bg-[#c8ff3d] shadow-[5px_5px_0_#111]"
+          >
+            <Sparkles size={34} aria-hidden="true" />
+          </motion.div>
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[.22em] text-[#111]/55">
+            Flatfit · a new chapter
+          </p>
+          <h1 className="mt-4 font-display text-5xl font-black leading-[.92] tracking-[-.06em] sm:text-7xl">
+            You&apos;re in,
+            <br />
+            <span className="text-[#ff4d2e]">{welcomeName}.</span>
+          </h1>
+          <p className="mx-auto mt-5 max-w-sm text-base leading-relaxed text-[#111]/65">
+            Your next great flatmate story starts right here.
+          </p>
+          <motion.button
+            type="button"
+            onClick={() => {
+              playWelcomeSound()
+              setWelcomeName(null)
+            }}
+            whileHover={reduceMotion ? undefined : { scale: 1.06, rotate: -2 }}
+            whileTap={reduceMotion ? undefined : { scale: 0.95 }}
+            aria-label="Continue to Flatfit"
+            className="mx-auto mt-9 grid size-16 place-items-center rounded-full border-2 border-[#111] bg-[#ff4d2e] text-white shadow-[4px_4px_0_#111] transition-shadow hover:shadow-[2px_2px_0_#111] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#111]"
+          >
+            <ArrowRight size={28} aria-hidden="true" />
+          </motion.button>
+          <p className="mt-3 font-mono text-[10px] uppercase tracking-widest text-[#111]/50">
+            Tap to step inside
+          </p>
+        </motion.section>
+      </main>
+    )
+  // Signed in and welcomed: show the real page.
   if (user) return <>{children}</>
-  if (!sessionHydrated) return <div className="grid min-h-[60vh] place-items-center bg-[#f4efe6] px-6 text-center font-mono text-xs uppercase tracking-[0.16em] text-[#111]/60" role="status">Restoring your session…</div>
+  // We are still checking the saved refresh token, so wait before showing the form.
+  if (!sessionHydrated)
+    return (
+      <div
+        className="grid min-h-[60vh] place-items-center bg-[#f4efe6] px-6 text-center font-mono text-xs uppercase tracking-[0.16em] text-[#111]/60"
+        role="status"
+      >
+        Restoring your session…
+      </div>
+    )
 
+  // Validates the form, then signs the user in or creates the account.
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
     if (!email.includes('@') || password.length < 6 || (mode === 'signup' && name.trim().length < 2)) {
-      setError(mode === 'signup' ? 'Add your name, a valid email, and a password with at least 6 characters.' : 'Enter a valid email and a password with at least 6 characters.')
+      setError(
+        mode === 'signup'
+          ? 'Add your name, a valid email, and a password with at least 6 characters.'
+          : 'Enter a valid email and a password with at least 6 characters.',
+      )
       return
     }
     try {
       setBusy(true)
-      const session = mode === 'signup'
-        ? await signUpEmail(email, password, name.trim())
-        : await signInEmail(email, password)
+      const session =
+        mode === 'signup'
+          ? await signUpEmail(email, password, name.trim())
+          : await signInEmail(email, password)
       setWelcomeName(session.user.name || name.trim() || 'friend')
       playWelcomeSound()
     } catch (cause) {
@@ -76,6 +141,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     }
   }
 
+  // Signs in with the shared demo account. Only offered when the API is in demo mode.
   async function handleDemoSignIn() {
     setError(null)
     try {
@@ -90,33 +156,162 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     }
   }
 
+  // Demo mode means the real account service is not reachable.
   const demoMode = isDemoMode()
-  const tabClass = (active: boolean) => `flex-1 border-b-2 px-3 py-3 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors ${active ? 'border-[#ff4d2e] text-[#ff4d2e]' : 'border-transparent text-[#111]/50 hover:text-[#111]'}`
+  // Builds the class list for a tab button, highlighting the active one.
+  const tabClass = (active: boolean) =>
+    `flex-1 border-b-2 px-3 py-3 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors ${active ? 'border-[#ff4d2e] text-[#ff4d2e]' : 'border-transparent text-[#111]/50 hover:text-[#111]'}`
 
   return (
     <div className="relative">
-      <div className="pointer-events-none select-none blur-md" aria-hidden="true">{children}</div>
+      {/* The protected page stays behind the card, blurred and not clickable */}
+      <div className="pointer-events-none select-none blur-md" aria-hidden="true">
+        {children}
+      </div>
+      {/* Auth card overlay */}
       <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#111]/55 px-4 py-8 backdrop-blur-sm sm:px-6">
-        <section aria-labelledby="auth-title" className="w-full max-w-md rounded-[1.75rem] border-2 border-[#111] bg-[#f4efe6] p-6 shadow-[8px_8px_0_#111] md:p-8">
-          <p className="text-center font-mono text-[10px] font-bold uppercase tracking-[.2em] text-[#ff4d2e]">A better kind of home starts here</p>
-          <h1 id="auth-title" className="mt-3 text-center font-display text-3xl font-extrabold tracking-[-.04em]">{mode === 'signup' ? 'Meet your next flatmate.' : 'Welcome back.'}</h1>
-          <p className="mt-2 text-center text-sm text-[#111]/60">{mode === 'signup' ? 'Create your account and tell us how you live.' : 'Sign in to pick up where you left off.'}</p>
+        <section
+          aria-labelledby="auth-title"
+          className="w-full max-w-md rounded-[1.75rem] border-2 border-[#111] bg-[#f4efe6] p-6 shadow-[8px_8px_0_#111] md:p-8"
+        >
+          {/* Header: tagline, title and subtitle change with the active tab */}
+          <p className="text-center font-mono text-[10px] font-bold uppercase tracking-[.2em] text-[#ff4d2e]">
+            A better kind of home starts here
+          </p>
+          <h1
+            id="auth-title"
+            className="mt-3 text-center font-display text-3xl font-extrabold tracking-[-.04em]"
+          >
+            {mode === 'signup' ? 'Meet your next flatmate.' : 'Welcome back.'}
+          </h1>
+          <p className="mt-2 text-center text-sm text-[#111]/60">
+            {mode === 'signup'
+              ? 'Create your account and tell us how you live.'
+              : 'Sign in to pick up where you left off.'}
+          </p>
 
+          {/* Tabs: switch between log in and sign up */}
           <div className="mt-6 flex border-b-2 border-[#111]/15" role="tablist" aria-label="Account access">
-            <button type="button" role="tab" aria-selected={mode === 'signin'} onClick={() => { setMode('signin'); setError(null) }} className={tabClass(mode === 'signin')}>Log in</button>
-            <button type="button" role="tab" aria-selected={mode === 'signup'} onClick={() => { setMode('signup'); setError(null) }} className={tabClass(mode === 'signup')}>Sign up</button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'signin'}
+              onClick={() => {
+                setMode('signin')
+                setError(null)
+              }}
+              className={tabClass(mode === 'signin')}
+            >
+              Log in
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'signup'}
+              onClick={() => {
+                setMode('signup')
+                setError(null)
+              }}
+              className={tabClass(mode === 'signup')}
+            >
+              Sign up
+            </button>
           </div>
 
+          {/* Form: name (sign up only), email, password and submit button */}
           <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-3">
-            {mode === 'signup' && <label className="flex items-center gap-2 rounded-xl border-2 border-[#111] bg-white px-3 py-3"><UserRound aria-hidden="true" size={17} /><span className="sr-only">Your name</span><input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" className="min-w-0 flex-1 bg-transparent text-sm outline-none" minLength={2} required /></label>}
-            <label className="flex items-center gap-2 rounded-xl border-2 border-[#111] bg-white px-3 py-3"><Mail aria-hidden="true" size={17} /><span className="sr-only">Email address</span><input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email address" className="min-w-0 flex-1 bg-transparent text-sm outline-none" required /></label>
-            <label className="flex items-center gap-2 rounded-xl border-2 border-[#111] bg-white px-3 py-3"><Lock aria-hidden="true" size={17} /><span className="sr-only">Password</span><input type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password (6+ characters)" className="min-w-0 flex-1 bg-transparent text-sm outline-none" minLength={6} required /></label>
-            <button type="submit" disabled={busy} className="mt-1 w-full rounded-xl border-2 border-[#111] bg-[#ff4d2e] px-6 py-3.5 font-mono text-[11px] font-bold uppercase tracking-wider text-white shadow-[4px_4px_0_#111] transition hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none disabled:opacity-60">{busy ? 'One moment…' : mode === 'signup' ? 'Create account' : 'Log in'}</button>
+            {mode === 'signup' && (
+              <label className="flex items-center gap-2 rounded-xl border-2 border-[#111] bg-white px-3 py-3">
+                <UserRound aria-hidden="true" size={17} />
+                <span className="sr-only">Your name</span>
+                <input
+                  autoComplete="name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="Your name"
+                  className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+                  minLength={2}
+                  required
+                />
+              </label>
+            )}
+            <label className="flex items-center gap-2 rounded-xl border-2 border-[#111] bg-white px-3 py-3">
+              <Mail aria-hidden="true" size={17} />
+              <span className="sr-only">Email address</span>
+              <input
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="Email address"
+                className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+                required
+              />
+            </label>
+            <label className="flex items-center gap-2 rounded-xl border-2 border-[#111] bg-white px-3 py-3">
+              <Lock aria-hidden="true" size={17} />
+              <span className="sr-only">Password</span>
+              <input
+                type="password"
+                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Password (6+ characters)"
+                className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+                minLength={6}
+                required
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={busy}
+              className="mt-1 w-full rounded-xl border-2 border-[#111] bg-[#ff4d2e] px-6 py-3.5 font-mono text-[11px] font-bold uppercase tracking-wider text-white shadow-[4px_4px_0_#111] transition hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none disabled:opacity-60"
+            >
+              {busy ? 'One moment…' : mode === 'signup' ? 'Create account' : 'Log in'}
+            </button>
           </form>
 
-          {demoMode && <section className="mt-5 rounded-xl border-2 border-dashed border-[#111]/30 bg-white/70 p-4" aria-label="Demo account"><p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#111]/60">Demo access · account service unavailable</p><p className="mt-2 font-mono text-xs">{DEMO_ACCOUNT.email}</p><p className="mt-1 font-mono text-xs">{DEMO_ACCOUNT.password}</p><button type="button" onClick={handleDemoSignIn} disabled={busy} className="mt-3 w-full rounded-lg border-2 border-[#111] bg-[#c8ff3d] px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider shadow-[3px_3px_0_#111] transition hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none disabled:opacity-60">Explore with demo</button><p className="mt-2 text-center font-mono text-[10px] leading-relaxed text-[#111]/60">Demo activity is separate from your real account.</p></section>}
-          {error && <p role="alert" className="mt-4 rounded-lg bg-[#ff4d2e]/10 px-3 py-2 text-center text-sm text-[#a32f1d]">{error}</p>}
-          <button type="button" onClick={() => router.push('/')} className="mt-5 block w-full text-center font-mono text-[10px] uppercase tracking-wider text-[#111]/60 hover:text-[#111]">Back to home</button>
+          {/* Demo account box, only shown when the API is in demo mode */}
+          {demoMode && (
+            <section
+              className="mt-5 rounded-xl border-2 border-dashed border-[#111]/30 bg-white/70 p-4"
+              aria-label="Demo account"
+            >
+              <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#111]/60">
+                Demo access · account service unavailable
+              </p>
+              <p className="mt-2 font-mono text-xs">{DEMO_ACCOUNT.email}</p>
+              <p className="mt-1 font-mono text-xs">{DEMO_ACCOUNT.password}</p>
+              <button
+                type="button"
+                onClick={handleDemoSignIn}
+                disabled={busy}
+                className="mt-3 w-full rounded-lg border-2 border-[#111] bg-[#c8ff3d] px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider shadow-[3px_3px_0_#111] transition hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none disabled:opacity-60"
+              >
+                Explore with demo
+              </button>
+              <p className="mt-2 text-center font-mono text-[10px] leading-relaxed text-[#111]/60">
+                Demo activity is separate from your real account.
+              </p>
+            </section>
+          )}
+          {/* Error message from validation or the server */}
+          {error && (
+            <p
+              role="alert"
+              className="mt-4 rounded-lg bg-[#ff4d2e]/10 px-3 py-2 text-center text-sm text-[#a32f1d]"
+            >
+              {error}
+            </p>
+          )}
+          {/* Link back to the landing page */}
+          <button
+            type="button"
+            onClick={() => router.push('/')}
+            className="mt-5 block w-full text-center font-mono text-[10px] uppercase tracking-wider text-[#111]/60 hover:text-[#111]"
+          >
+            Back to home
+          </button>
         </section>
       </div>
     </div>

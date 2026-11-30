@@ -1,22 +1,28 @@
 'use client'
 
+// The pricing screen: plan cards, a feature comparison table, and a confirm dialog that opens Razorpay checkout.
+
 import { useState } from 'react'
 import { Check, X } from 'lucide-react'
 import { type Plan } from '@/lib/payments-api'
 import { buyPlan, PLANS } from '@/lib/checkout'
 
+// Plan list shared with the paywall sheet.
 const plans = PLANS
 
+// Turns a plan display name into the plan id the payments API expects.
 function toPlanEnum(name: string): Plan {
   return name === 'Boost' ? 'BOOST' : 'VERIFIED'
 }
 
+/** Pricing page with the three plans and a checkout confirm dialog. */
 export function PricingPage() {
   const [modal, setModal] = useState<string | null>(null)
   const [paid, setPaid] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Starts checkout for the chosen plan. Ignores extra clicks while a checkout is already opening.
   async function handleConfirm(planName: string) {
     if (busy) return
     setError(null)
@@ -37,56 +43,122 @@ export function PricingPage() {
       <div className="mx-auto max-w-6xl">
         <p className="font-mono text-xs uppercase tracking-[0.25em] text-[#ff4d2e]">FlatFit plans</p>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-5">
-          <h1 className="text-5xl font-black tracking-tight">Pick your <i className="font-serif font-normal">advantage.</i></h1>
-          <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#111]/60">One-time payments · secured by Razorpay</p>
+          <h1 className="text-5xl font-black tracking-tight">
+            Pick your <i className="font-serif font-normal">advantage.</i>
+          </h1>
+          <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#111]/60">
+            One-time payments · secured by Razorpay
+          </p>
         </div>
+        {/* Plan cards. The middle one is raised and marked Popular. */}
         <div className="mt-12 grid gap-6 md:grid-cols-3">
           {plans.map((plan, index) => (
-            <article key={plan.name} className={`border-2 border-[#111] p-6 shadow-[6px_6px_0_#111] ${plan.color} ${index === 1 ? 'md:-translate-y-4' : ''}`}>
+            <article
+              key={plan.name}
+              className={`border-2 border-[#111] p-6 shadow-[6px_6px_0_#111] ${plan.color} ${index === 1 ? 'md:-translate-y-4' : ''}`}
+            >
               <div className="flex items-center justify-between">
                 <h2 className="text-3xl font-black">{plan.name}</h2>
-                {index === 1 && <span className="border-2 border-[#111] bg-[#ff4d2e] px-2 py-1 font-mono text-[10px] uppercase text-white">Popular</span>}
+                {index === 1 && (
+                  <span className="border-2 border-[#111] bg-[#ff4d2e] px-2 py-1 font-mono text-[10px] uppercase text-white">
+                    Popular
+                  </span>
+                )}
               </div>
               <p className="mt-8 text-5xl font-black">
                 {plan.price}
                 <span className="text-sm font-normal"> {index === 0 ? 'forever' : 'one-time'}</span>
               </p>
-              <button onClick={() => (index === 0 ? setPaid(true) : setModal(plan.name))} className="mt-8 w-full border-2 border-[#111] bg-[#111] px-4 py-3 font-mono text-xs uppercase text-white">
+              <button
+                onClick={() => (index === 0 ? setPaid(true) : setModal(plan.name))}
+                className="mt-8 w-full border-2 border-[#111] bg-[#111] px-4 py-3 font-mono text-xs uppercase text-white"
+              >
                 {index === 0 ? 'Current plan' : 'Choose ' + plan.name}
               </button>
               <ul className="mt-8 space-y-3">
                 {plan.features.map((feature) => (
-                  <li key={feature} className="flex gap-2 text-sm"><Check size={17} />{feature}</li>
+                  <li key={feature} className="flex gap-2 text-sm">
+                    <Check size={17} />
+                    {feature}
+                  </li>
                 ))}
               </ul>
             </article>
           ))}
         </div>
+        {/* Feature comparison table. Yes and No cells show icons. */}
         <section className="mt-16 overflow-hidden border-2 border-[#111] shadow-[4px_4px_0_#111]">
-          <h2 className="border-b-2 border-[#111] bg-[#111] p-4 font-mono text-xs uppercase text-[#f4efe6]">Feature comparison</h2>
+          <h2 className="border-b-2 border-[#111] bg-[#111] p-4 font-mono text-xs uppercase text-[#f4efe6]">
+            Feature comparison
+          </h2>
           <div className="grid grid-cols-4 text-sm">
-            {[['Unlimited likes', 'No', 'Yes', 'Yes'], ['Verified profile', 'No', 'Yes', 'Yes'], ['Boost visibility', 'No', 'No', 'Yes'], ['Advanced filters', 'No', 'Yes', 'Yes']].map((row) =>
+            {[
+              ['Unlimited likes', 'No', 'Yes', 'Yes'],
+              ['Verified profile', 'No', 'Yes', 'Yes'],
+              ['Boost visibility', 'No', 'No', 'Yes'],
+              ['Advanced filters', 'No', 'Yes', 'Yes'],
+            ].map((row) =>
               row.map((cell, i) => (
-                <div key={`${row[0]}-${i}`} className={`border-b border-r border-[#111] p-4 ${i === 0 ? 'font-bold' : ''}`}>
-                  {cell === 'Yes' ? <Check className="text-[#ff4d2e]" size={17} /> : cell === 'No' ? <X className="opacity-40" size={17} /> : cell}
+                <div
+                  key={`${row[0]}-${i}`}
+                  className={`border-b border-r border-[#111] p-4 ${i === 0 ? 'font-bold' : ''}`}
+                >
+                  {cell === 'Yes' ? (
+                    <Check className="text-[#ff4d2e]" size={17} />
+                  ) : cell === 'No' ? (
+                    <X className="opacity-40" size={17} />
+                  ) : (
+                    cell
+                  )}
                 </div>
-              ))
+              )),
             )}
           </div>
         </section>
-        {paid && <div className="fixed bottom-6 right-6 border-2 border-[#111] bg-[#c8ff3d] px-5 py-4 font-bold shadow-[5px_5px_0_#111]">Plan updated. Welcome in.</div>}
+        {/* Success toast after the plan is updated */}
+        {paid && (
+          <div className="fixed bottom-6 right-6 border-2 border-[#111] bg-[#c8ff3d] px-5 py-4 font-bold shadow-[5px_5px_0_#111]">
+            Plan updated. Welcome in.
+          </div>
+        )}
+        {/* Confirm dialog before opening Razorpay */}
         {modal && (
-          <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 grid place-items-center bg-[#111]/60 p-5">
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-50 grid place-items-center bg-[#111]/60 p-5"
+          >
             <div className="w-full max-w-md border-2 border-[#111] bg-[#f4efe6] p-6 text-[#111] shadow-[7px_7px_0_#111]">
-              <p className="border-2 border-[#111] bg-[#ff4d2e] p-3 font-mono text-xs uppercase text-white">Secure Razorpay checkout · amount verified by the server</p>
+              <p className="border-2 border-[#111] bg-[#ff4d2e] p-3 font-mono text-xs uppercase text-white">
+                Secure Razorpay checkout · amount verified by the server
+              </p>
               <h2 className="mt-6 text-3xl font-black">Confirm {modal}</h2>
-              <p className="mt-2">You&apos;ll open Razorpay checkout. Your plan upgrades after payment succeeds.</p>
-              {error && <p className="mt-3 border-2 border-[#111] bg-white p-2 font-mono text-xs text-[#ff4d2e]">{error}</p>}
+              <p className="mt-2">
+                You&apos;ll open Razorpay checkout. Your plan upgrades after payment succeeds.
+              </p>
+              {error && (
+                <p className="mt-3 border-2 border-[#111] bg-white p-2 font-mono text-xs text-[#ff4d2e]">
+                  {error}
+                </p>
+              )}
               <div className="mt-8 flex gap-3">
-                <button disabled={busy} onClick={() => handleConfirm(modal)} className="flex-1 bg-[#111] px-4 py-3 font-mono text-xs uppercase text-white disabled:opacity-50">
+                <button
+                  disabled={busy}
+                  onClick={() => handleConfirm(modal)}
+                  className="flex-1 bg-[#111] px-4 py-3 font-mono text-xs uppercase text-white disabled:opacity-50"
+                >
                   {busy ? 'Opening…' : 'Pay now'}
                 </button>
-                <button disabled={busy} onClick={() => { setModal(null); setError(null) }} className="border-2 border-[#111] px-4 py-3 font-mono text-xs uppercase disabled:opacity-50">Cancel</button>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    setModal(null)
+                    setError(null)
+                  }}
+                  className="border-2 border-[#111] px-4 py-3 font-mono text-xs uppercase disabled:opacity-50"
+                >
+                  Cancel
+                </button>
               </div>
             </div>
           </div>
