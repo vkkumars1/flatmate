@@ -126,6 +126,8 @@ export async function getDiscover(cursor?: string) {
     filters?: DiscoverFilters
     myCity?: string
     swipesLeft?: number | null
+    // Swipes bought with a Swipe Pack that are still unused.
+    bonusSwipes?: number
     resetsAt?: string | null
     dailyLimit?: number
   }>(`/discover${qs}`)
@@ -152,11 +154,18 @@ export async function swipe(toUserId: string, action: 'like' | 'pass' | 'super')
       matchId: action !== 'pass' ? mockMatches[index]?.id : undefined,
     }
   }
-  const result = await api<{ matched: boolean; matchId?: string; swipesLeft?: number | null }>('/swipes', {
+  const result = await api<{
+    matched: boolean
+    matchId?: string
+    // Every 10th swipe can create a demo match with someone else; this is that match.
+    bonusMatch?: { matchId: string; userId: string } | null
+    swipesLeft?: number | null
+    bonusSwipes?: number
+  }>('/swipes', {
     method: 'POST',
     body: JSON.stringify({ toUserId, action: action.toUpperCase() }),
   })
-  return { toUserId, action, matched: result.matched, matchId: result.matchId, swipesLeft: result.swipesLeft }
+  return { toUserId, action, ...result }
 }
 
 /**

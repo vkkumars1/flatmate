@@ -474,9 +474,9 @@ function Pricing() {
         <div className="mt-12 grid gap-4 md:grid-cols-3">
           {/* Plans as [name, price, tagline, description] */}
           {[
-            ['Free', '₹0', 'The essentials', 'Build your profile, discover matches'],
-            ['Verified', '₹199', 'For serious movers', 'Verification badge and priority chats'],
-            ['Boost', '₹99', 'A little louder', 'Put your profile at the front'],
+            ['Free', '₹0', '10 swipes a day', 'Build your profile, swipe, match and chat'],
+            ['Swipe Pack', '₹199', '+100 swipes', 'Extra swipes that never expire, plus a Verified badge'],
+            ['Unlimited', '₹299', '30 days', 'Swipe as much as you like, top of the discover stack'],
           ].map(([name, price, sub, copy], i) => (
             <Reveal key={name} delay={i * 0.06}>
               <Link

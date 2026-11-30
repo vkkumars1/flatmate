@@ -32,6 +32,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { getDiscover, getMatches, saveFilters, swipe, type DiscoverFilters } from '@/lib/mock-api'
 import { ApiError } from '@/lib/api'
 import { PaywallSheet } from '@/components/paywall-sheet'
+import { PurchaseCelebration } from '@/components/purchase-celebration'
+import type { PurchaseResult } from '@/lib/payments-api'
 import { getSocket } from '@/lib/socket'
 import { Avatar } from '@/components/avatar'
 import { playMatchSound, playSwipeSound } from '@/lib/sounds'
@@ -686,6 +688,10 @@ export default function DiscoverFlow() {
   const [filters, setFilters] = useState<DiscoverFilters>({})
   const [myCity, setMyCity] = useState<string | undefined>()
   const [swipesLeft, setSwipesLeft] = useState<number | null>(null)
+  // Unused Swipe Pack swipes. When there are some, the counter shows a plain total instead of "x/10".
+  const [bonusSwipes, setBonusSwipes] = useState(0)
+  // The purchase to celebrate after a successful payment, or null.
+  const [purchase, setPurchase] = useState<PurchaseResult | null>(null)
   const [dailyLimit, setDailyLimit] = useState(10)
   const [paywall, setPaywall] = useState<{ resetsAt?: string } | null>(null)
   const [resetsAt, setResetsAt] = useState<string | undefined>()
@@ -706,6 +712,7 @@ export default function DiscoverFlow() {
     if ('filters' in result && result.filters) setFilters(result.filters)
     if ('myCity' in result && result.myCity) setMyCity(result.myCity)
     if ('swipesLeft' in result) setSwipesLeft(result.swipesLeft ?? null)
+    if ('bonusSwipes' in result) setBonusSwipes(result.bonusSwipes ?? 0)
     if ('dailyLimit' in result && result.dailyLimit) setDailyLimit(result.dailyLimit)
     if ('resetsAt' in result) setResetsAt(result.resetsAt ?? undefined)
     setLoading(false)
@@ -715,6 +722,35 @@ export default function DiscoverFlow() {
   useEffect(() => {
     void load()
   }, [load])
+
+  /**
+   * Shows the match popup for a match the server made (not the card on screen).
+   * It waits a moment, looks the match up, and skips it if we already showed it,
+   * because the same match can arrive both in the swipe reply and as a socket event.
+   */
+  const showServerMatch = useCallback((matchId: string) => {
+    window.setTimeout(async () => {
+      if (shownMatches.current.has(matchId)) return
+      const found = (await getMatches().catch(() => [])).find((item) => item.matchId === matchId)
+      if (!found || shownMatches.current.has(matchId)) return
+      shownMatches.current.add(matchId)
+      playMatchSound()
+      setMatch({
+        userId: found.otherUser.id,
+        name: found.otherUser.name,
+        gender: found.otherUser.gender,
+        age: found.otherUser.age,
+        city: found.otherUser.city,
+        photos: found.otherUser.avatar ? [found.otherUser.avatar] : [],
+        score: found.score,
+        topReasons: [],
+        lifestyleChips: [],
+        budgetMin: 0,
+        budgetMax: 0,
+        matchId,
+      })
+    }, 700)
+  }, [])
 
   // Realtime updates. New profiles slide into the deck, matches made on the server (including the demo buddy)
   // open the match popup, and blocked users disappear.
@@ -736,31 +772,8 @@ export default function DiscoverFlow() {
         })
       }, 1200)
     }
-    // A match was made on the server. Wait a moment, look it up in the matches list,
-    // and show the popup unless we already showed it for this match.
-    const onMatch = ({ matchId }: { matchId: string }) => {
-      window.setTimeout(async () => {
-        if (shownMatches.current.has(matchId)) return
-        const found = (await getMatches().catch(() => [])).find((item) => item.matchId === matchId)
-        if (!found || shownMatches.current.has(matchId)) return
-        shownMatches.current.add(matchId)
-        playMatchSound()
-        setMatch({
-          userId: found.otherUser.id,
-          name: found.otherUser.name,
-          gender: found.otherUser.gender,
-          age: found.otherUser.age,
-          city: found.otherUser.city,
-          photos: found.otherUser.avatar ? [found.otherUser.avatar] : [],
-          score: found.score,
-          topReasons: [],
-          lifestyleChips: [],
-          budgetMin: 0,
-          budgetMax: 0,
-          matchId,
-        })
-      }, 700)
-    }
+    // A match was made on the server (a friend liked back, or an every-10 demo match): show its popup.
+    const onMatch = ({ matchId }: { matchId: string }) => showServerMatch(matchId)
     // Remove anyone involved in a block from the deck.
     const onBlocked = ({ blockerId, blockedId }: { blockerId: string; blockedId: string }) => {
       setCards((current) => current.filter((card) => card.userId !== blockerId && card.userId !== blockedId))
@@ -806,6 +819,9 @@ export default function DiscoverFlow() {
     try {
       const result = await swipe(removed.userId, action)
       if ('swipesLeft' in result) setSwipesLeft(result.swipesLeft ?? null)
+      if ('bonusSwipes' in result) setBonusSwipes(result.bonusSwipes ?? 0)
+      // Every 10th swipe brings a demo match with someone, even after a pass.
+      if ('bonusMatch' in result && result.bonusMatch) showServerMatch(result.bonusMatch.matchId)
       playSwipeSound(action !== 'pass')
       if (result.matched && action !== 'pass') {
         if (result.matchId) shownMatches.current.add(result.matchId)
@@ -857,6 +873,17 @@ export default function DiscoverFlow() {
           </h1>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          {/* Unlimited plan: a simple badge instead of a counter */}
+          {swipesLeft === null && !loading && (
+            <motion.span
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={spring.bouncy}
+              className="rounded-full border-2 border-[#111] bg-[#c8ff3d] px-3 py-2 font-mono text-[10px] font-bold uppercase shadow-[2px_2px_0_#111]"
+            >
+              ∞ <span className="hidden sm:inline">Unlimited</span>
+            </motion.span>
+          )}
           {/* Swipes left counter. Tapping it at zero opens the paywall */}
           {swipesLeft !== null && (
             // The number rolls up when it changes, and the pill gives a short shake when it hits zero.
@@ -882,7 +909,7 @@ export default function DiscoverFlow() {
                   </motion.span>
                 </AnimatePresence>
               </span>
-              /{dailyLimit} <span className="hidden sm:inline">swipes left</span>
+              {bonusSwipes > 0 ? '' : `/${dailyLimit}`} <span className="hidden sm:inline">swipes left</span>
               <span className="sm:hidden">left</span>
             </motion.button>
           )}
@@ -1066,11 +1093,14 @@ export default function DiscoverFlow() {
         open={!!paywall}
         resetsAt={paywall?.resetsAt}
         onClose={() => setPaywall(null)}
-        onUpgraded={() => {
-          setSwipesLeft(null)
-          setToast('Unlimited swipes unlocked 🎉')
+        onUpgraded={(result) => {
+          setSwipesLeft(result.swipesLeft)
+          setBonusSwipes(result.bonusSwipes)
+          setPurchase(result)
         }}
       />
+      {/* "Hurray, plan added" celebration. Continue closes it and you are back on the same card. */}
+      <PurchaseCelebration result={purchase} onContinue={() => setPurchase(null)} />
       {/* Short toast message at the bottom */}
       {toast && (
         <motion.div

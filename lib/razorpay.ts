@@ -4,7 +4,10 @@
 // Tell TypeScript that the Razorpay script adds a Razorpay class to window.
 declare global {
   interface Window {
-    Razorpay?: new (opts: RazorpayOptions) => { open: () => void }
+    Razorpay?: new (opts: RazorpayOptions) => {
+      open: () => void
+      on: (event: 'payment.failed', cb: (resp: { error?: { description?: string } }) => void) => void
+    }
   }
 }
 
@@ -43,7 +46,8 @@ export type OpenCheckoutInput = {
   email?: string
   phone?: string
   onSuccess: (payload: CheckoutSuccess) => void
-  onFailure?: () => void
+  // Called when the popup is closed or the payment fails. `reason` explains a failure.
+  onFailure?: (reason?: string) => void
 }
 
 // Where the Razorpay script lives, and a shared promise so we only load it once.
@@ -99,13 +103,13 @@ export async function openRazorpayCheckout(input: OpenCheckoutInput) {
     amount: input.amount,
     currency: 'INR',
     name: 'FlatFit',
-    description: input.plan === 'VERIFIED' ? 'Verified plan' : 'Boost plan',
+    description: input.plan === 'VERIFIED' ? 'Swipe Pack: +100 swipes' : 'Unlimited swipes for 30 days',
     prefill: {
       name: input.name,
       email: input.email,
       contact: input.phone,
     },
-    theme: { color: '#111827' },
+    theme: { color: '#ff4d2e' },
     handler: (resp) => {
       input.onSuccess({
         orderId: resp.razorpay_order_id,
@@ -115,5 +119,7 @@ export async function openRazorpayCheckout(input: OpenCheckoutInput) {
     },
     modal: { ondismiss: () => input.onFailure?.() },
   })
+  // A declined card or failed UPI payment: report Razorpay's reason instead of leaving the user waiting.
+  checkout.on('payment.failed', (resp) => input.onFailure?.(resp.error?.description ?? 'Payment failed'))
   checkout.open()
 }

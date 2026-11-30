@@ -1,67 +1,75 @@
 // The buy-a-plan flow, plus the list of plans shown to users.
 // It ties together the payment API and the Razorpay popup.
 
-import { createOrder, verifyPayment, mockConfirm, type Plan } from './payments-api'
+import { createOrder, verifyPayment, mockConfirm, type Plan, type PurchaseResult } from './payments-api'
 import { openRazorpayCheckout } from './razorpay'
 
-/** The plans we sell. The pricing page and the swipe-limit paywall both read from this list. */
+/**
+ * The plans we sell. The pricing page and the out-of-swipes paywall both read from this list,
+ * and the numbers match what the server gives (see PLAN_GRANTS in the backend).
+ */
 export const PLANS = [
   {
     id: 'FREE' as const,
     name: 'Free',
     price: '₹0',
+    period: '',
+    headline: '10 swipes a day',
     color: 'bg-[#f4efe6]',
-    features: ['10 swipes a day', 'Basic compatibility', 'Chat after matching'],
+    features: ['10 swipes every 24 hours', 'Compatibility score', 'Chat after matching'],
   },
   {
     id: 'VERIFIED' as const,
-    name: 'Verified',
+    name: 'Swipe Pack',
     price: '₹199',
+    period: 'one time',
+    headline: '+100 swipes',
     color: 'bg-[#bfe3ff]',
-    features: ['Unlimited swipes', 'Verified badge', 'Advanced filters', 'Priority support'],
+    features: ['100 extra swipes that never expire', 'Used after your free 10', 'Verified badge'],
   },
   {
     id: 'BOOST' as const,
-    name: 'Boost',
+    name: 'Unlimited',
     price: '₹299',
+    period: '30 days',
+    headline: 'Unlimited swipes',
     color: 'bg-[#c8ff3d]',
-    features: [
-      'Unlimited swipes',
-      '30-minute visibility boost',
-      'Top of discover stack',
-      'Everything in Verified',
-    ],
+    features: ['Unlimited swipes for 30 days', 'Top of the discover stack', 'Verified badge'],
   },
 ]
 
+/** Test details for the Razorpay demo checkout (test mode only, no real money moves). */
+export const TEST_PAYMENT = { card: '4111 1111 1111 1111', upi: 'success@razorpay' }
+
 /**
- * Buys a plan for the current user.
+ * Buys a plan for the current user and returns what they have now.
  * In mock mode (no Razorpay keys on the server) the order is confirmed right away.
  * Otherwise it opens the Razorpay popup and the server checks the payment signature.
- * The promise resolves once the plan is active, and rejects with a readable message if something fails.
+ * Rejects with a readable message if the payment is cancelled or fails.
  */
-export async function buyPlan(plan: Plan): Promise<void> {
+export async function buyPlan(
+  plan: Plan,
+  prefill?: { name?: string; email?: string },
+): Promise<PurchaseResult> {
   const order = await createOrder(plan)
-  if (order.mock || order.keyId === 'mock') {
-    await mockConfirm(order.orderId)
-    return
-  }
+  if (order.mock || order.keyId === 'mock') return mockConfirm(order.orderId)
   // Wrap the popup callbacks in a promise so callers can simply await the purchase.
-  await new Promise<void>((resolve, reject) => {
+  return new Promise<PurchaseResult>((resolve, reject) => {
     void openRazorpayCheckout({
       orderId: order.orderId,
       amount: order.amount,
       keyId: order.keyId,
       plan,
+      name: prefill?.name,
+      email: prefill?.email,
       onSuccess: async (resp) => {
         try {
-          await verifyPayment(resp)
-          resolve()
+          resolve(await verifyPayment(resp))
         } catch (e) {
-          reject(e instanceof Error ? e : new Error('Verification failed'))
+          reject(e instanceof Error ? e : new Error('We could not confirm the payment. Please try again.'))
         }
       },
-      onFailure: () => reject(new Error('Payment cancelled')),
+      onFailure: (reason) => reject(new Error(reason ?? 'Payment cancelled')),
     }).catch(reject)
   })
 }

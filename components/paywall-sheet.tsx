@@ -1,12 +1,15 @@
 'use client'
 
-// Upgrade sheet shown when a free user runs out of swipes for the day.
-// It lets them pick a paid plan and opens Razorpay checkout.
+// Upgrade sheet shown when a user runs out of swipes.
+// It lets them pick a Swipe Pack (+100 swipes) or Unlimited (30 days) and opens Razorpay checkout.
+// After a successful payment it hands the result to the page, which shows the celebration and keeps swiping.
 
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Check, Flame, Heart, Sparkles, X } from 'lucide-react'
-import { buyPlan, PLANS } from '@/lib/checkout'
+import { buyPlan, PLANS, TEST_PAYMENT } from '@/lib/checkout'
+import type { PurchaseResult } from '@/lib/payments-api'
+import { useAuthStore } from '@/store/auth'
 import { playPaywallSound } from '@/lib/sounds'
 
 /**
@@ -21,20 +24,21 @@ export function PaywallSheet({
 }: {
   open: boolean
   onClose: () => void
-  onUpgraded: () => void
+  onUpgraded: (result: PurchaseResult) => void
   resetsAt?: string
 }) {
   const [selected, setSelected] = useState<'VERIFIED' | 'BOOST'>('VERIFIED')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [done, setDone] = useState(false)
+  const [note, setNote] = useState('')
+  const user = useAuthStore((state) => state.user)
 
   // Each time the sheet opens, play its sound and reset any old state.
   useEffect(() => {
     if (open) {
       playPaywallSound()
       setError('')
-      setDone(false)
+      setNote('')
     }
   }, [open])
   // Close the sheet with the Escape key while it is open.
@@ -47,19 +51,24 @@ export function PaywallSheet({
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
-  // Opens checkout for the chosen plan. On success we show a short "unlimited" message, then close.
+  // Opens checkout for the chosen plan. On success the page shows the celebration, so we just close.
+  // Closing the Razorpay window is not an error, so it gets a gentle note instead of red text.
   async function upgrade() {
     setBusy(true)
     setError('')
+    setNote('')
     try {
-      await buyPlan(selected)
-      setDone(true)
-      window.setTimeout(() => {
-        onUpgraded()
-        onClose()
-      }, 1400)
+      const result = await buyPlan(selected, {
+        name: user?.name,
+        email: (user as { email?: string } | null)?.email,
+      })
+      onUpgraded(result)
+      onClose()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not start checkout')
+      const message = e instanceof Error ? e.message : 'Could not start checkout'
+      if (/cancel/i.test(message))
+        setNote('No worries, nothing was charged. Pick a plan whenever you are ready.')
+      else setError(message)
     } finally {
       setBusy(false)
     }
@@ -135,7 +144,7 @@ export function PaywallSheet({
 
             {/* Title and message with the reset time */}
             <p className="text-center font-mono text-[10px] font-bold uppercase tracking-[.2em] text-[#ff4d2e]">
-              Out of swipes for today
+              Out of swipes
             </p>
             <h2
               id="paywall-title"
@@ -147,8 +156,8 @@ export function PaywallSheet({
             </h2>
             <p className="mx-auto mt-3 max-w-sm text-center text-sm text-[#111]/70">
               Free plan gets 10 swipes every 24 hours
-              {hoursLeft ? `, your next one unlocks in about ${hoursLeft}h` : ''}. Go unlimited and keep the
-              momentum.
+              {hoursLeft ? `, your next one unlocks in about ${hoursLeft}h` : ''}. Pick a plan and keep
+              swiping right now.
             </p>
 
             {/* Plan options. The selected one is filled with its color. */}
@@ -174,11 +183,20 @@ export function PaywallSheet({
                       {active && <Check size={14} strokeWidth={3} />}
                     </span>
                     <span className="flex-1">
-                      <span className="flex items-baseline justify-between gap-2">
-                        <span className="font-display text-2xl font-extrabold">{plan.name}</span>
-                        <span className="font-display text-2xl font-extrabold">
-                          {plan.price}
-                          <span className="font-mono text-[10px] font-bold text-[#111]/60"> /mo</span>
+                      <span className="flex items-start justify-between gap-2">
+                        <span>
+                          <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#111]/60">
+                            {plan.name}
+                          </span>
+                          <span className="block font-display text-2xl font-extrabold leading-tight tracking-[-.03em]">
+                            {plan.headline}
+                          </span>
+                        </span>
+                        <span className="text-right">
+                          <span className="block font-display text-2xl font-extrabold">{plan.price}</span>
+                          <span className="block font-mono text-[10px] font-bold text-[#111]/60">
+                            {plan.period}
+                          </span>
                         </span>
                       </span>
                       <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
@@ -195,7 +213,18 @@ export function PaywallSheet({
               })}
             </div>
 
-            {/* Checkout error, then the main buy button and a dismiss link */}
+            {/* Demo payment details for test mode, so the checkout can be shown live without real money */}
+            <div className="mt-4 rounded-2xl border-2 border-dashed border-[#111]/30 bg-white/60 px-4 py-3 text-xs leading-relaxed text-[#111]/70">
+              <b className="font-mono text-[10px] uppercase tracking-wider text-[#111]">
+                Demo payment (test mode)
+              </b>
+              <br />
+              Card <span className="font-mono text-[#111]">{TEST_PAYMENT.card}</span>, any future date, any
+              CVV. Or UPI <span className="font-mono text-[#111]">{TEST_PAYMENT.upi}</span>.
+            </div>
+
+            {/* Checkout error or a gentle note, then the main buy button and a dismiss link */}
+            {note && <p className="mt-3 text-center text-sm text-[#111]/70">{note}</p>}
             {error && (
               <p role="alert" className="mt-3 text-center text-sm font-medium text-[#d92d20]">
                 {error}
@@ -204,18 +233,14 @@ export function PaywallSheet({
             <button
               type="button"
               onClick={() => void upgrade()}
-              disabled={busy || done}
+              disabled={busy}
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-full border-2 border-[#111] bg-[#ff4d2e] py-4 font-bold text-white shadow-[4px_4px_0_#111] transition active:translate-x-1 active:translate-y-1 active:shadow-none disabled:opacity-70"
             >
-              {done ? (
-                <>
-                  <Check size={18} strokeWidth={3} /> You’re unlimited now
-                </>
-              ) : busy ? (
-                'Opening checkout…'
-              ) : (
-                `Get ${selected === 'BOOST' ? 'Boost' : 'Verified'}`
-              )}
+              {busy
+                ? 'Waiting for payment…'
+                : selected === 'BOOST'
+                  ? 'Pay ₹299 for Unlimited'
+                  : 'Pay ₹199 for +100 swipes'}
             </button>
             <button
               type="button"

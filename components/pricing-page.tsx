@@ -3,36 +3,36 @@
 // The pricing screen: plan cards, a feature comparison table, and a confirm dialog that opens Razorpay checkout.
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { Check, X } from 'lucide-react'
-import { type Plan } from '@/lib/payments-api'
-import { buyPlan, PLANS } from '@/lib/checkout'
+import { type Plan, type PurchaseResult } from '@/lib/payments-api'
+import { buyPlan, PLANS, TEST_PAYMENT } from '@/lib/checkout'
+import { PurchaseCelebration } from '@/components/purchase-celebration'
 
 // Plan list shared with the paywall sheet.
 const plans = PLANS
 
-// Turns a plan display name into the plan id the payments API expects.
-function toPlanEnum(name: string): Plan {
-  return name === 'Boost' ? 'BOOST' : 'VERIFIED'
-}
-
 /** Pricing page with the three plans and a checkout confirm dialog. */
 export function PricingPage() {
-  const [modal, setModal] = useState<string | null>(null)
-  const [paid, setPaid] = useState(false)
+  // The plan id being confirmed. We use the id, never the display name, so renaming a plan can't change what is charged.
+  const [modal, setModal] = useState<Plan | null>(null)
+  const [purchase, setPurchase] = useState<PurchaseResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const router = useRouter()
+  const chosen = plans.find((plan) => plan.id === modal)
 
   // Starts checkout for the chosen plan. Ignores extra clicks while a checkout is already opening.
-  async function handleConfirm(planName: string) {
+  async function handleConfirm(plan: Plan) {
     if (busy) return
     setError(null)
     setBusy(true)
     try {
-      await buyPlan(toPlanEnum(planName))
-      setPaid(true)
+      setPurchase(await buyPlan(plan))
       setModal(null)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not start checkout')
+      const message = e instanceof Error ? e.message : 'Could not start checkout'
+      setError(/cancel/i.test(message) ? 'Payment cancelled. Nothing was charged.' : message)
     } finally {
       setBusy(false)
     }
@@ -65,15 +65,16 @@ export function PricingPage() {
                   </span>
                 )}
               </div>
-              <p className="mt-8 text-5xl font-black">
+              <p className="mt-6 font-display text-2xl font-extrabold tracking-[-.03em]">{plan.headline}</p>
+              <p className="mt-2 text-5xl font-black">
                 {plan.price}
-                <span className="text-sm font-normal"> {index === 0 ? 'forever' : 'one-time'}</span>
+                <span className="text-sm font-normal"> {index === 0 ? 'forever' : plan.period}</span>
               </p>
               <button
-                onClick={() => (index === 0 ? setPaid(true) : setModal(plan.name))}
+                onClick={() => (plan.id === 'FREE' ? router.push('/discover') : setModal(plan.id))}
                 className="mt-8 w-full border-2 border-[#111] bg-[#111] px-4 py-3 font-mono text-xs uppercase text-white"
               >
-                {index === 0 ? 'Current plan' : 'Choose ' + plan.name}
+                {plan.id === 'FREE' ? 'Start swiping' : 'Choose ' + plan.name}
               </button>
               <ul className="mt-8 space-y-3">
                 {plan.features.map((feature) => (
@@ -93,15 +94,16 @@ export function PricingPage() {
           </h2>
           <div className="grid grid-cols-4 text-sm">
             {[
-              ['Unlimited likes', 'No', 'Yes', 'Yes'],
-              ['Verified profile', 'No', 'Yes', 'Yes'],
-              ['Boost visibility', 'No', 'No', 'Yes'],
-              ['Advanced filters', 'No', 'Yes', 'Yes'],
+              ['', 'Free', 'Swipe Pack', 'Unlimited'],
+              ['Swipes', '10 a day', '+100 swipes', 'Unlimited, 30 days'],
+              ['Verified badge', 'No', 'Yes', 'Yes'],
+              ['Top of discover stack', 'No', 'No', 'Yes'],
+              ['Saved filters and live chat', 'Yes', 'Yes', 'Yes'],
             ].map((row) =>
               row.map((cell, i) => (
                 <div
                   key={`${row[0]}-${i}`}
-                  className={`border-b border-r border-[#111] p-4 ${i === 0 ? 'font-bold' : ''}`}
+                  className={`border-b border-r border-[#111] p-3 md:p-4 ${i === 0 || row[0] === '' ? 'font-bold' : ''}`}
                 >
                   {cell === 'Yes' ? (
                     <Check className="text-[#ff4d2e]" size={17} />
@@ -115,12 +117,14 @@ export function PricingPage() {
             )}
           </div>
         </section>
-        {/* Success toast after the plan is updated */}
-        {paid && (
-          <div className="fixed bottom-6 right-6 border-2 border-[#111] bg-[#c8ff3d] px-5 py-4 font-bold shadow-[5px_5px_0_#111]">
-            Plan updated. Welcome in.
-          </div>
-        )}
+        {/* "Hurray, plan added" celebration. Continue takes the user to their deck. */}
+        <PurchaseCelebration
+          result={purchase}
+          onContinue={() => {
+            setPurchase(null)
+            router.push('/discover')
+          }}
+        />
         {/* Confirm dialog before opening Razorpay */}
         {modal && (
           <div
@@ -132,9 +136,16 @@ export function PricingPage() {
               <p className="border-2 border-[#111] bg-[#ff4d2e] p-3 font-mono text-xs uppercase text-white">
                 Secure Razorpay checkout · amount verified by the server
               </p>
-              <h2 className="mt-6 text-3xl font-black">Confirm {modal}</h2>
+              <h2 className="mt-6 text-3xl font-black">
+                {chosen?.name}: {chosen?.headline}
+              </h2>
               <p className="mt-2">
-                You&apos;ll open Razorpay checkout. Your plan upgrades after payment succeeds.
+                You&apos;ll open Razorpay checkout for {chosen?.price}. Your swipes are added as soon as the
+                payment succeeds.
+              </p>
+              <p className="mt-3 text-xs text-[#111]/70">
+                Demo (test mode): card <span className="font-mono">{TEST_PAYMENT.card}</span>, any future
+                date, any CVV. Or UPI <span className="font-mono">{TEST_PAYMENT.upi}</span>.
               </p>
               {error && (
                 <p className="mt-3 border-2 border-[#111] bg-white p-2 font-mono text-xs text-[#ff4d2e]">

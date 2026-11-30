@@ -5,6 +5,19 @@ import { api } from './api'
 
 export type Plan = 'VERIFIED' | 'BOOST'
 
+/** What the server returns after a purchase: the plan bought and the user's swipes right now. */
+export type PurchaseResult = {
+  ok: boolean
+  bought: Plan
+  plan: 'FREE' | Plan
+  planExpiresAt: string | null
+  // Swipes left now. null means unlimited.
+  swipesLeft: number | null
+  bonusSwipes: number
+  // How many swipes this purchase added (Swipe Pack only).
+  addedSwipes: number | null
+}
+
 export type CreateOrderResponse = {
   orderId: string
   amount: number
@@ -22,7 +35,7 @@ export async function createOrder(plan: Plan) {
 
 /** Sends the Razorpay result to the server so it can check the signature and turn on the plan. */
 export async function verifyPayment(input: { orderId: string; paymentId: string; signature: string }) {
-  return api<{ ok: boolean; plan: Plan }>('/payments/verify', {
+  return api<PurchaseResult>('/payments/verify', {
     method: 'POST',
     body: JSON.stringify(input),
   })
@@ -33,7 +46,7 @@ export async function verifyPayment(input: { orderId: string; paymentId: string;
  * This lets the full buy flow work in a demo without real money.
  */
 export async function mockConfirm(orderId: string) {
-  return api<{ ok: boolean; plan: Plan }>('/payments/mock-confirm', {
+  return api<PurchaseResult>('/payments/mock-confirm', {
     method: 'POST',
     body: JSON.stringify({ orderId }),
   })
