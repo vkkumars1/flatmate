@@ -125,6 +125,7 @@ export async function getDiscover(cursor?: string) {
     nextCursor?: string
     filters?: DiscoverFilters
     myCity?: string
+    myGender?: string
     swipesLeft?: number | null
     // Swipes bought with a Swipe Pack that are still unused.
     bonusSwipes?: number
@@ -479,22 +480,6 @@ export async function uploadPhoto(file: File, purpose: 'profile' | 'listing') {
     )
   }
   return { path: signed.path, publicUrl: signed.publicUrl ?? signed.url! }
-}
-
-/**
- * Resets local data on logout.
- * In demo mode it removes the saved demo data. With a backend it also tells the server to log out.
- */
-export function clearInMemoryStore() {
-  profileStore = { ...mockUser, bio: '', plan: 'FREE', phone: true, email: false, selfie: false }
-  if (typeof window !== 'undefined' && USE_MOCKS) {
-    window.localStorage.removeItem(DEMO_PROFILE_KEY)
-    window.localStorage.removeItem(DEMO_SWIPES_KEY)
-    window.localStorage.removeItem(DEMO_MESSAGES_KEY)
-  }
-  if (!USE_MOCKS) {
-    api('/auth/logout', { method: 'POST' }).catch(() => {})
-  }
 }
 
 // The flatmate agreement: house rules and whether each person has accepted.

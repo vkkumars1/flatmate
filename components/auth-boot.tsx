@@ -1,8 +1,9 @@
 'use client'
-// Restores the login session once when the app first loads. It renders nothing.
+// Restores the login session once when the app first loads, and logs this tab out when another tab
+// logs out. It renders nothing.
 
 import { useEffect, useRef } from 'react'
-import { hydrateSession } from '@/lib/auth-api'
+import { hydrateSession, watchForLogoutInOtherTabs } from '@/lib/auth-api'
 import { useAuthStore } from '@/store/auth'
 
 /**
@@ -17,5 +18,7 @@ export function AuthBoot() {
     ran.current = true
     void hydrateSession().finally(() => useAuthStore.getState().markSessionHydrated())
   }, [])
+  // Logging out in one tab logs out every tab.
+  useEffect(() => watchForLogoutInOtherTabs(), [])
   return null
 }

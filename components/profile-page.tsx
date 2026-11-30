@@ -84,10 +84,9 @@ export function ProfilePage() {
       setSaveError(cause instanceof Error ? cause.message : 'Could not save your profile.')
     }
   }
-  // Ends the session, then does a full page load so every store starts fresh.
+  // Ends the session everywhere, wipes this browser, and reloads on the landing page.
   const logout = async () => {
     await endSession()
-    window.location.href = '/'
   }
   return (
     <main

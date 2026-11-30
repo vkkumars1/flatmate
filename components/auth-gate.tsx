@@ -26,6 +26,7 @@ function isPublic(pathname: string) {
 /**
  * Wraps the app content and decides what to show:
  * the page itself, a welcome screen, a loading message, or the auth card.
+ * Protected pages are rendered only for a signed-in user. Without a login only the auth card shows.
  */
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
@@ -164,9 +165,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="relative">
-      {/* The protected page stays behind the card, blurred and not clickable */}
-      <div className="pointer-events-none select-none blur-md" aria-hidden="true">
-        {children}
+      {/* Decorative backdrop only. The protected page is never rendered without a login, so none of its
+          code runs and it makes no API calls. */}
+      <div aria-hidden="true" className="pointer-events-none min-h-screen overflow-hidden bg-[#f4efe6]">
+        <div className="absolute -left-24 top-24 size-80 rounded-full bg-[#c8ff3d]/60 blur-3xl" />
+        <div className="absolute -right-16 bottom-10 size-96 rounded-full bg-[#bfe3ff]/80 blur-3xl" />
+        <div className="absolute left-1/3 top-1/2 size-64 rounded-full bg-[#ff4d2e]/20 blur-3xl" />
       </div>
       {/* Auth card overlay */}
       <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#111]/55 px-4 py-8 backdrop-blur-sm sm:px-6">

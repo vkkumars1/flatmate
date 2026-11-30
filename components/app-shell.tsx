@@ -8,7 +8,7 @@ import useSWR from 'swr'
 import Lenis from 'lenis'
 import { Compass, Heart, UserRound, LogOut } from 'lucide-react'
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { useEffect } from 'react'
 import { getMatches } from '@/lib/mock-api'
 import { getSocket } from '@/lib/socket'
@@ -62,11 +62,9 @@ function CountBadge({ count, className = '' }: { count: number; className?: stri
 /** Log out button when signed in, or a Sign in link when not. */
 function AuthButton() {
   const user = useAuthStore((s) => s.user)
-  const router = useRouter()
-  // Ends the session and sends the user back to the landing page.
+  // Ends the session everywhere, wipes this browser, and reloads on the landing page.
   async function handleLogout() {
     await logout()
-    router.push('/')
   }
   if (user) {
     return (

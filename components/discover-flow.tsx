@@ -687,6 +687,9 @@ export default function DiscoverFlow() {
   const [loading, setLoading] = useState(true)
   const [filters, setFilters] = useState<DiscoverFilters>({})
   const [myCity, setMyCity] = useState<string | undefined>()
+  // My city and gender as refs, so the realtime handler can check them without re-subscribing.
+  const myCityRef = useRef<string | undefined>(undefined)
+  const myGenderRef = useRef<string | undefined>(undefined)
   const [swipesLeft, setSwipesLeft] = useState<number | null>(null)
   // Unused Swipe Pack swipes. When there are some, the counter shows a plain total instead of "x/10".
   const [bonusSwipes, setBonusSwipes] = useState(0)
@@ -710,7 +713,11 @@ export default function DiscoverFlow() {
     setCards((current) => (next ? [...current, ...result.items] : result.items))
     setCursor(result.nextCursor)
     if ('filters' in result && result.filters) setFilters(result.filters)
-    if ('myCity' in result && result.myCity) setMyCity(result.myCity)
+    if ('myCity' in result && result.myCity) {
+      setMyCity(result.myCity)
+      myCityRef.current = result.myCity
+    }
+    if ('myGender' in result && result.myGender) myGenderRef.current = result.myGender
     if ('swipesLeft' in result) setSwipesLeft(result.swipesLeft ?? null)
     if ('bonusSwipes' in result) setBonusSwipes(result.bonusSwipes ?? 0)
     if ('dailyLimit' in result && result.dailyLimit) setDailyLimit(result.dailyLimit)
@@ -757,8 +764,16 @@ export default function DiscoverFlow() {
   useEffect(() => {
     const socket = getSocket()
     let refreshTimer: number | undefined
-    // Someone's profile changed, so look for new people to add to the deck.
-    const onRefresh = () => {
+    // Someone's profile changed, so look for new people to add to the deck. We only reload when that person
+    // could be in my deck (same city and gender), so one signup does not make every online user reload.
+    const onRefresh = (event?: { city?: string | null; gender?: string | null }) => {
+      const otherCity = event?.city?.toLowerCase()
+      const mine = myCityRef.current?.toLowerCase()
+      if (otherCity && mine && otherCity !== mine) return
+      const bothBinary =
+        ['male', 'female'].includes(event?.gender ?? '') &&
+        ['male', 'female'].includes(myGenderRef.current ?? '')
+      if (bothBinary && event?.gender !== myGenderRef.current) return
       // Onboarding autosaves often, so we wait for a quiet moment and fetch once per burst.
       window.clearTimeout(refreshTimer)
       refreshTimer = window.setTimeout(async () => {

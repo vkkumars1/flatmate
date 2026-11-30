@@ -48,17 +48,67 @@ function persist(user: AuthUser, accessToken: string) {
  * It tells the server to revoke the refresh token, then clears tokens, the socket and the auth store.
  */
 export async function logout() {
+  // Step 1: end the session on the server. We send the refresh token in the body, and api() adds the
+  // access token, so the server can end the session even if one of them is missing.
   try {
     await api('/auth/logout', { method: 'POST', body: JSON.stringify({ refreshToken: getRefreshToken() }) })
   } catch {
-    // The server call can fail (for example when offline). We still clear everything locally.
-    /* ignore */
+    // The server call can fail (for example when offline). We still wipe everything locally.
   }
-  setRefreshToken(null)
-  if (typeof window !== 'undefined') window.localStorage.removeItem(DEMO_SESSION_KEY)
+  // Step 2: wipe everything this browser holds, then reload so nothing stays in memory.
+  await wipeBrowserSession()
+  if (typeof window !== 'undefined') window.location.replace('/')
+}
+
+/**
+ * Removes every trace of the session from this browser: tokens in memory, the live socket,
+ * localStorage (including onboarding drafts with personal details), sessionStorage, every cookie
+ * JavaScript can reach, and the Cache Storage. The server deletes its own httpOnly cookie on logout.
+ * Other open tabs notice the storage being cleared and log out too (see watchForLogoutInOtherTabs).
+ */
+export async function wipeBrowserSession() {
   setAccessToken(null)
   disconnectSocket()
   useAuthStore.getState().clearSession()
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+  } catch {
+    // Storage can be blocked (for example in some private modes). Nothing to clear then.
+  }
+  // Expire every cookie we can see, on this path and on the site root.
+  for (const part of document.cookie.split(';')) {
+    const name = part.split('=')[0]?.trim()
+    if (!name) continue
+    for (const path of ['/', window.location.pathname]) {
+      document.cookie = `${name}=; Max-Age=0; path=${path}`
+      document.cookie = `${name}=; Max-Age=0; path=${path}; domain=${window.location.hostname}`
+    }
+  }
+  try {
+    if ('caches' in window) for (const key of await caches.keys()) await caches.delete(key)
+  } catch {
+    // Cache Storage is optional. Ignore if the browser does not allow it.
+  }
+}
+
+/**
+ * Logs this tab out when another tab logs out. Clearing localStorage there fires a "storage" event here
+ * (key null), and an ended session removes the saved refresh token (key "ff.rt", new value null).
+ * Returns a function that stops watching.
+ */
+export function watchForLogoutInOtherTabs() {
+  if (typeof window === 'undefined') return () => {}
+  const onStorage = (event: StorageEvent) => {
+    const cleared = event.key === null
+    const tokenRemoved = event.key === 'ff.rt' && event.newValue === null
+    if (!cleared && !tokenRemoved) return
+    if (!useAuthStore.getState().user) return
+    void wipeBrowserSession().then(() => window.location.replace('/'))
+  }
+  window.addEventListener('storage', onStorage)
+  return () => window.removeEventListener('storage', onStorage)
 }
 
 /** Tries to get a new access token. Returns null when there is no backend configured. */
