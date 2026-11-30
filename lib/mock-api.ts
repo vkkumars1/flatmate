@@ -67,7 +67,7 @@ export async function getDiscover(cursor?: string) {
     return { items, nextCursor: cursor ? undefined : 'page-2' }
   }
   const qs = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
-  return api<{ items: DiscoverItem[]; nextCursor?: string; filters?: DiscoverFilters; myCity?: string; swipesLeft?: number | null; dailyLimit?: number }>(`/discover${qs}`)
+  return api<{ items: DiscoverItem[]; nextCursor?: string; filters?: DiscoverFilters; myCity?: string; swipesLeft?: number | null; resetsAt?: string | null; dailyLimit?: number }>(`/discover${qs}`)
 }
 
 export async function swipe(toUserId: string, action: 'like' | 'pass' | 'super') {

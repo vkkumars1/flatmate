@@ -56,7 +56,7 @@ export function PaywallSheet({ open, onClose, onUpgraded, resetsAt }: { open: bo
 
         <p className="text-center font-mono text-[10px] font-bold uppercase tracking-[.2em] text-[#ff4d2e]">Out of swipes for today</p>
         <h2 id="paywall-title" className="mt-2 text-center font-display text-4xl font-extrabold leading-[.95] tracking-[-.06em]">Your next flatmate<br />could be one swipe away.</h2>
-        <p className="mx-auto mt-3 max-w-sm text-center text-sm text-[#111]/70">Free plan gets 10 swipes a day{hoursLeft ? `, back in about ${hoursLeft}h` : ''}. Go unlimited and keep the momentum.</p>
+        <p className="mx-auto mt-3 max-w-sm text-center text-sm text-[#111]/70">Free plan gets 10 swipes every 24 hours{hoursLeft ? `, your next one unlocks in about ${hoursLeft}h` : ''}. Go unlimited and keep the momentum.</p>
 
         <div className="mt-6 grid gap-3">
           {paid.map((plan) => {

@@ -25,7 +25,7 @@ export function subscribeToAccessToken(listener: (token: string | null) => void)
 }
 /** Error with the HTTP status and backend error code (e.g. 402 SWIPE_LIMIT) so UI can react precisely. */
 export class ApiError extends Error {
-  constructor(message: string, public status: number, public code: string) { super(message); this.name = 'ApiError' }
+  constructor(message: string, public status: number, public code: string, public details?: { resetsAt?: string } & Record<string, unknown>) { super(message); this.name = 'ApiError' }
 }
 
 export function getAccessToken() { return accessToken }
@@ -89,16 +89,18 @@ export async function api<T>(path: string, init: RequestInit = {}, retried = fal
       const contentType = response.headers.get('content-type') ?? ''
       let message = ''
       let code = ''
+      let details: Record<string, unknown> | undefined
       if (contentType.includes('application/json')) {
         const body = await response.json().catch(() => null) as { message?: string; error?: string | { message?: string; code?: string } } | null
         message = body?.message ?? (typeof body?.error === 'string' ? body.error : body?.error?.message) ?? ''
         code = typeof body?.error === 'object' ? body.error?.code ?? '' : ''
+        details = typeof body?.error === 'object' ? (body.error as { details?: Record<string, unknown> }).details : undefined
       } else {
         const text = await response.text().catch(() => '')
         if (text.trim() && !/^\s*<!doctype html|^\s*<html/i.test(text)) message = text.trim().slice(0, 240)
       }
       const msg = response.status >= 500 ? 'Something went wrong on our end.' : response.status === 429 ? 'Slow down a bit.' : message || `Request failed (${response.status})`
-      throw new ApiError(msg, response.status, code)
+      throw new ApiError(msg, response.status, code, details)
     }
     const ct = response.headers.get('content-type') ?? ''
     if (ct.includes('application/json')) return response.json()
