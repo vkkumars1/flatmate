@@ -1,12 +1,14 @@
 'use client'
 
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { useReducedMotion } from 'framer-motion'
+import useSWR from 'swr'
 import Lenis from 'lenis'
 import { Compass, Heart, UserRound, LogOut } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useRef } from 'react'
-import { playStepSound } from '@/lib/sounds'
+import { useEffect } from 'react'
+import { getMatches } from '@/lib/mock-api'
+import { getSocket } from '@/lib/socket'
 import { AuthGate } from './auth-gate'
 import { useAuthStore } from '@/store/auth'
 import { logout } from '@/lib/auth-api'
@@ -16,6 +18,25 @@ const tabs = [
   { label: 'Matches', href: '/matches', icon: Heart },
   { label: 'Profile', href: '/profile', icon: UserRound },
 ]
+
+/** Live match count for the Matches tab badge: refetches on socket match / block / unblock events. */
+function useMatchCount() {
+  const user = useAuthStore((s) => s.user)
+  const { data, mutate } = useSWR(user ? ['match-count', user.id] : null, async () => (await getMatches()).length, { refreshInterval: 30000 })
+  useEffect(() => {
+    if (!user) return
+    const socket = getSocket()
+    const refresh = () => { void mutate() }
+    for (const event of ['match', 'blocked', 'unblocked']) socket.on(event, refresh)
+    return () => { for (const event of ['match', 'blocked', 'unblocked']) socket.off(event, refresh) }
+  }, [user, mutate])
+  return user ? data ?? 0 : 0
+}
+
+function CountBadge({ count, className = '' }: { count: number; className?: string }) {
+  if (!count) return null
+  return <span aria-label={`${count} matches`} className={`grid min-w-[18px] place-items-center rounded-full border-2 border-[#111] bg-[#ff4d2e] px-1 font-mono text-[9px] font-black leading-[14px] text-white ${className}`}>{count > 99 ? '99+' : count}</span>
+}
 
 function AuthButton() {
   const user = useAuthStore((s) => s.user)
@@ -47,6 +68,7 @@ function AuthButton() {
 
 function Navbar() {
   const pathname = usePathname()
+  const matchCount = useMatchCount()
   return (
     <header className="mx-auto flex w-full max-w-7xl items-center justify-between border-b border-[#111]/15 px-5 py-5 md:px-8">
       <Link href="/" className="font-display text-3xl font-extrabold tracking-[-.08em]">
@@ -64,7 +86,7 @@ function Navbar() {
                 : ''
             }`}
           >
-            {tab.label}
+            <span className="inline-flex items-center gap-1.5">{tab.label}{tab.href === '/matches' && <CountBadge count={matchCount} />}</span>
           </Link>
         ))}
         <AuthButton />
@@ -75,6 +97,7 @@ function Navbar() {
 
 function TabBar() {
   const pathname = usePathname()
+  const matchCount = useMatchCount()
   if (pathname.startsWith('/onboarding')) return null
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-3 border-t-2 border-[#111] bg-[#f4efe6] pb-[env(safe-area-inset-bottom)] md:hidden">
@@ -86,7 +109,7 @@ function TabBar() {
             pathname.startsWith(href) ? 'text-[#ff4d2e]' : ''
           }`}
         >
-          <Icon size={18} strokeWidth={2.5} />
+          <span className="relative"><Icon size={18} strokeWidth={2.5} />{href === '/matches' && <CountBadge count={matchCount} className="absolute -right-3 -top-2" />}</span>
           <span>{label}</span>
         </Link>
       ))}
@@ -95,15 +118,7 @@ function TabBar() {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname()
-  const previousPathname = useRef(pathname)
   const reduce = useReducedMotion()
-  useEffect(() => {
-    if (previousPathname.current !== pathname) {
-      playStepSound()
-      previousPathname.current = pathname
-    }
-  }, [pathname])
   useEffect(() => {
     if (reduce) return
     const lenis = new Lenis({ duration: 1.1 })
@@ -118,21 +133,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       lenis.destroy()
     }
   }, [reduce])
+  // why: page transitions + sound live in app/template.tsx only. A second animated wrapper here doubled the
+  // sound and left a permanent CSS perspective, which breaks position:fixed overlays (match popup, paywall).
   return (
     <div className="min-h-screen overflow-x-hidden">
       <Navbar />
-      <AnimatePresence mode="wait">
-        <motion.main
-          key={pathname}
-          initial={reduce ? false : { opacity: 0, y: 14, rotateX: -1.5 }}
-          animate={{ opacity: 1, y: 0, rotateX: 0 }}
-          exit={reduce ? undefined : { opacity: 0, y: -8, rotateX: 1 }}
-          style={{ transformPerspective: 1200 }}
-          transition={{ duration: reduce ? 0 : 0.36, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <AuthGate>{children}</AuthGate>
-        </motion.main>
-      </AnimatePresence>
+      <main>
+        <AuthGate>{children}</AuthGate>
+      </main>
       <TabBar />
     </div>
   )

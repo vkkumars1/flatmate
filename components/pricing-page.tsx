@@ -2,14 +2,10 @@
 
 import { useState } from 'react'
 import { Check, X } from 'lucide-react'
-import { createOrder, verifyPayment, mockConfirm, type Plan } from '@/lib/payments-api'
-import { openRazorpayCheckout } from '@/lib/razorpay'
+import { type Plan } from '@/lib/payments-api'
+import { buyPlan, PLANS } from '@/lib/checkout'
 
-const plans = [
-  { name: 'Free', price: '₹0', color: 'bg-[#f4efe6]', features: ['3 discover likes / day', 'Basic compatibility', 'Chat after matching'] },
-  { name: 'Verified', price: '₹199', color: 'bg-[#bfe3ff]', features: ['Unlimited likes', 'Verified badge', 'Advanced filters', 'Priority support'] },
-  { name: 'Boost', price: '₹299', color: 'bg-[#c8ff3d]', features: ['30-minute visibility boost', 'Top of discover stack', 'Everything in Verified'] },
-]
+const plans = PLANS
 
 function toPlanEnum(name: string): Plan {
   return name === 'Boost' ? 'BOOST' : 'VERIFIED'
@@ -26,36 +22,9 @@ export function PricingPage() {
     setError(null)
     setBusy(true)
     try {
-      const plan = toPlanEnum(planName)
-      const order = await createOrder(plan)
-      if (order.mock || order.keyId === 'mock') {
-        await mockConfirm(order.orderId)
-        setPaid(true)
-        setModal(null)
-        return
-      }
-      await openRazorpayCheckout({
-        orderId: order.orderId,
-        amount: order.amount,
-        keyId: order.keyId,
-        plan,
-        onSuccess: async (resp) => {
-          try {
-            await verifyPayment(resp)
-            setPaid(true)
-            setModal(null)
-          } catch (e) {
-            setError(e instanceof Error ? e.message : 'Verification failed')
-          } finally {
-            setBusy(false)
-          }
-        },
-        onFailure: () => {
-          setError('Payment cancelled')
-          setBusy(false)
-        },
-      })
-      return
+      await buyPlan(toPlanEnum(planName))
+      setPaid(true)
+      setModal(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not start checkout')
     } finally {

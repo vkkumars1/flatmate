@@ -1,4 +1,4 @@
-import { api, getApiUrl, getAccessToken, isDemoMode, setAccessToken } from './api'
+import { api, getApiUrl, getAccessToken, getRefreshToken, isDemoMode, refreshSession, setAccessToken, setRefreshToken } from './api'
 import { disconnectSocket } from './socket'
 import { useAuthStore } from '@/store/auth'
 
@@ -26,7 +26,8 @@ function persist(user: AuthUser, accessToken: string) {
 }
 
 export async function logout() {
-  try { await api('/auth/logout', { method: 'POST' }) } catch { /* ignore */ }
+  try { await api('/auth/logout', { method: 'POST', body: JSON.stringify({ refreshToken: getRefreshToken() }) }) } catch { /* ignore */ }
+  setRefreshToken(null)
   if (typeof window !== 'undefined') window.localStorage.removeItem(DEMO_SESSION_KEY)
   setAccessToken(null)
   disconnectSocket()
@@ -34,16 +35,8 @@ export async function logout() {
 }
 
 export async function tryRefresh() {
-  try {
-    const apiUrl = getApiUrl()
-    if (!apiUrl) return null
-    const response = await fetch(`${apiUrl}/auth/refresh`, { method: 'POST', credentials: 'include' })
-    if (!response.ok) return null
-    const data = await response.json() as { accessToken: string; user?: AuthUser }
-    if (!data.accessToken) return null
-    setAccessToken(data.accessToken)
-    return data
-  } catch { return null }
+  if (!getApiUrl()) return null
+  return refreshSession()
 }
 
 export async function hydrateSession() {
@@ -55,18 +48,24 @@ export async function hydrateSession() {
     return user
   }
 
-  const currentToken = getAccessToken()
-  if (!currentToken) {
-    const refreshed = await tryRefresh()
-    if (!refreshed) return null
+  // why: Render's free tier can take ~50s to wake. A timeout is not a logout, so keep retrying while we still
+  // hold a refresh token; only a real 401 (token cleared in refresh()) ends the session.
+  for (let attempt = 0; attempt < 8; attempt++) {
+    if (!getAccessToken() && !(await tryRefresh())) {
+      if (!getRefreshToken()) break
+      await new Promise((resolve) => setTimeout(resolve, 4000))
+      continue
+    }
+    try {
+      const me = await api<{ user: AuthUser }>('/me', { method: 'GET' })
+      persist(me.user, getAccessToken() ?? '')
+      return me.user
+    } catch {
+      if (!getRefreshToken()) break
+      await new Promise((resolve) => setTimeout(resolve, 4000))
+    }
   }
-  try {
-    const me = await api<{ user: AuthUser }>('/me', { method: 'GET' })
-    persist(me.user, getAccessToken() ?? currentToken ?? '')
-    return me.user
-  } catch {
-    useAuthStore.getState().clearSession()
-    setAccessToken(null)
-    return null
-  }
+  useAuthStore.getState().clearSession()
+  setAccessToken(null)
+  return null
 }

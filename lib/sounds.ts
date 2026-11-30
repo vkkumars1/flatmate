@@ -78,3 +78,21 @@ export function playPageSound() {
   noise.stop(now + 0.3)
   tone(180, 0.2, 0.07, 0.02)
 }
+
+/** Big moment (agreement signed): rising major arpeggio with a soft sparkle on top. */
+export function playCelebrationSound() {
+  ;[523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.11, 0.32, 0.03))
+  tone(1568, 0.5, 0.5, 0.015)
+  tone(2093, 0.62, 0.45, 0.012)
+}
+
+/** Paywall sheet slides up: a gentle two-note "ding". */
+export function playPaywallSound() {
+  tone(659, 0, 0.14, 0.025)
+  tone(880, 0.1, 0.22, 0.022)
+}
+
+/** One tick per checklist item in the celebration. */
+export function playTickSound() {
+  tone(1200, 0, 0.05, 0.02)
+}

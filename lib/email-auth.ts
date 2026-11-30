@@ -1,4 +1,4 @@
-import { api, isDemoMode, setAccessToken } from './api'
+import { api, isDemoMode, setAccessToken, setRefreshToken } from './api'
 import { saveDemoSession } from './auth-api'
 import { useAuthStore } from '@/store/auth'
 import { mockUser } from './mocks'
@@ -16,6 +16,7 @@ function signInAsDemo() {
 
 export type AuthResponse = {
   accessToken: string
+  refreshToken?: string
   user: { id: string; name: string; role: string; plan: string }
   isNewUser: boolean
 }
@@ -29,6 +30,7 @@ export async function signUpWithEmail(email: string, password: string, name?: st
     body: JSON.stringify({ email: email.trim().toLowerCase(), password, ...(name ? { name } : {}) }),
   })
   setAccessToken(result.accessToken)
+  setRefreshToken(result.refreshToken)
   useAuthStore.getState().setSession(result.user as never)
   return result
 }
@@ -45,6 +47,7 @@ export async function signInWithEmail(email: string, password: string) {
     body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
   })
   setAccessToken(result.accessToken)
+  setRefreshToken(result.refreshToken)
   useAuthStore.getState().setSession(result.user as never)
   return result
 }

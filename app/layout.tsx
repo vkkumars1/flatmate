@@ -6,7 +6,7 @@ import { AppShell } from '@/components/app-shell'
 import { AuthBoot } from '@/components/auth-boot'
 
 export const metadata: Metadata = {
-  title: 'FlatFit — Find your kind of flatmate',
+  title: 'FlatFit | Find your kind of flatmate',
   description: 'Swipe on compatible flatmates, match on shared habits, and start a real conversation.',
   generator: 'FlatFit',
 }

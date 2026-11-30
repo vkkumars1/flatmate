@@ -35,6 +35,14 @@ function readDemoSwipes() {
 
 type DiscoverItem = { userId: string; name: string; gender?: string | null; age: number | null; city: string; photos?: string[]; score: number; topReasons: string[]; lifestyleChips: { label: string; same: boolean }[]; budgetMin: number; budgetMax: number }
 
+/** Filter drawer state, persisted server-side on the profile so it survives refreshes and devices. */
+export type DiscoverFilters = { city?: string; budget?: 'ANY' | '10-20' | '20-35' | '35+'; dealBreaker?: 'NONE' | 'NO_SMOKING' | 'NO_PETS' | 'NO_PARTIES' }
+
+export async function saveFilters(filters: DiscoverFilters) {
+  if (USE_MOCKS) return { filters }
+  return api<{ filters: DiscoverFilters }>('/me/filters', { method: 'PUT', body: JSON.stringify(filters) })
+}
+
 export async function getDiscover(cursor?: string) {
   if (USE_MOCKS) {
     await wait()
@@ -59,7 +67,7 @@ export async function getDiscover(cursor?: string) {
     return { items, nextCursor: cursor ? undefined : 'page-2' }
   }
   const qs = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
-  return api<{ items: DiscoverItem[]; nextCursor?: string }>(`/discover${qs}`)
+  return api<{ items: DiscoverItem[]; nextCursor?: string; filters?: DiscoverFilters; swipesLeft?: number | null; dailyLimit?: number }>(`/discover${qs}`)
 }
 
 export async function swipe(toUserId: string, action: 'like' | 'pass' | 'super') {
@@ -69,8 +77,8 @@ export async function swipe(toUserId: string, action: 'like' | 'pass' | 'super')
     const index = Number(toUserId.replace('u_', '')) - 1
     return { toUserId, action, matched: action !== 'pass', matchId: action !== 'pass' ? mockMatches[index]?.id : undefined }
   }
-  const result = await api<{ matched: boolean; matchId?: string }>('/swipes', { method: 'POST', body: JSON.stringify({ toUserId, action: action.toUpperCase() }) })
-  return { toUserId, action, matched: result.matched, matchId: result.matchId }
+  const result = await api<{ matched: boolean; matchId?: string; swipesLeft?: number | null }>('/swipes', { method: 'POST', body: JSON.stringify({ toUserId, action: action.toUpperCase() }) })
+  return { toUserId, action, matched: result.matched, matchId: result.matchId, swipesLeft: result.swipesLeft }
 }
 
 export async function getMatches() {
