@@ -21,7 +21,7 @@ export function FlatmateCelebration({ open, onClose, me, them, rules, bothAccept
   useEffect(() => {
     if (!open) return
     playCelebrationSound()
-    const timers = shown.map((_, i) => window.setTimeout(playTickSound, 900 + i * 260))
+    const timers = shown.map((_, i) => window.setTimeout(playTickSound, 450 + i * 220))
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
     return () => { timers.forEach(window.clearTimeout); window.removeEventListener('keydown', onKey) }
@@ -70,17 +70,17 @@ export function FlatmateCelebration({ open, onClose, me, them, rules, bothAccept
 
         <ul className="mx-auto mt-6 max-w-xs space-y-2 text-left">
           {shown.map((rule, i) => <motion.li key={rule} className="flex items-center gap-3 rounded-xl border-2 border-[#111] bg-white px-3 py-2 text-sm font-semibold"
-            initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.85 + i * 0.26 }}>
+            initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.4 + i * 0.22 }}>
             <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#2f8a47]">
               <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="white" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <motion.path d="M5 12.5l4.5 4.5L19 7.5" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 0.95 + i * 0.26, duration: 0.35 }} />
+                <motion.path d="M5 12.5l4.5 4.5L19 7.5" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 0.5 + i * 0.22, duration: 0.35 }} />
               </svg>
             </span>
             {rule}
           </motion.li>)}
         </ul>
 
-        <motion.button type="button" onClick={onClose} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1 + shown.length * 0.26 }}
+        <motion.button type="button" onClick={onClose} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 + shown.length * 0.22 }}
           className="mt-7 w-full rounded-full border-2 border-[#111] bg-[#ff4d2e] py-4 font-bold text-white shadow-[4px_4px_0_#111] transition active:translate-x-1 active:translate-y-1 active:shadow-none">
           {bothAccepted ? 'Back to chat' : 'Got it'}
         </motion.button>

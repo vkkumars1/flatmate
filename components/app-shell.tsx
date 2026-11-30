@@ -70,7 +70,7 @@ function Navbar() {
   const pathname = usePathname()
   const matchCount = useMatchCount()
   return (
-    <header className="mx-auto flex w-full max-w-7xl items-center justify-between border-b border-[#111]/15 px-5 py-5 md:px-8">
+    <header className="mx-auto flex w-full max-w-7xl items-center justify-between border-b border-[#111]/15 px-4 py-3 sm:px-5 md:px-8 md:py-5">
       <Link href="/" className="font-display text-3xl font-extrabold tracking-[-.08em]">
         flat<span className="text-[#ff4d2e]">fit</span>
         <sup className="ml-1 align-top font-mono text-[9px] tracking-normal">IN</sup>
