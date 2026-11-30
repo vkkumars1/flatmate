@@ -33,7 +33,7 @@ function readDemoSwipes() {
   }
 }
 
-type DiscoverItem = { userId: string; name: string; gender?: string | null; age: number | null; city: string; photos?: string[]; score: number; topReasons: string[]; lifestyleChips: { label: string; same: boolean }[]; budgetMin: number; budgetMax: number }
+type DiscoverItem = { userId: string; name: string; gender?: string | null; occupation?: string | null; bio?: string | null; age: number | null; city: string; photos?: string[]; score: number; topReasons: string[]; lifestyleChips: { label: string; same: boolean }[]; budgetMin: number; budgetMax: number }
 
 /** Filter drawer state, persisted server-side on the profile so it survives refreshes and devices. */
 export type DiscoverFilters = { city?: string; budget?: 'ANY' | '10-20' | '20-35' | '35+'; dealBreaker?: 'NONE' | 'NO_SMOKING' | 'NO_PETS' | 'NO_PARTIES' }
@@ -67,7 +67,7 @@ export async function getDiscover(cursor?: string) {
     return { items, nextCursor: cursor ? undefined : 'page-2' }
   }
   const qs = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
-  return api<{ items: DiscoverItem[]; nextCursor?: string; filters?: DiscoverFilters; swipesLeft?: number | null; dailyLimit?: number }>(`/discover${qs}`)
+  return api<{ items: DiscoverItem[]; nextCursor?: string; filters?: DiscoverFilters; myCity?: string; swipesLeft?: number | null; dailyLimit?: number }>(`/discover${qs}`)
 }
 
 export async function swipe(toUserId: string, action: 'like' | 'pass' | 'super') {

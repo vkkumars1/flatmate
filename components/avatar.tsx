@@ -8,14 +8,14 @@ import { useState } from 'react'
  * Falls back to an initial if the avatar service is unreachable.
  */
 const FEMALE_HAIR = 'bigHair,bob,bun,curly,curvy,longButNotTooLong,miaWallace,straight01,straight02,straightAndStrand'
-const MALE_HAIR = 'shortCurly,shortFlat,shortRound,shortWaved,sides,theCaesar,theCaesarAndSidePart,frizzle,shaggy'
-const BG = 'c8ff3d,bfe3ff,ffd4c8,e5d4ff,f8d765'
+const MALE_HAIR = 'shortCurly,shortFlat,shortRound,shortWaved,theCaesar,theCaesarAndSidePart,frizzle,shaggy'
 
 export function avatarUrl(seed: string, gender?: string | null) {
   const g = (gender ?? '').toLowerCase()
-  const params = new URLSearchParams({ seed, backgroundColor: BG, mouth: 'smile,twinkle,default', eyes: 'happy,default,wink,hearts', eyebrows: 'default,raisedExcited,defaultNatural' })
+  // why: transparent background, every container already paints its own colour (a second square looked broken).
+  const params = new URLSearchParams({ seed, mouth: 'smile,twinkle,default', eyes: 'happy,default,wink,hearts', eyebrows: 'default,raisedExcited,defaultNatural' })
   if (g === 'female' || g === 'woman') { params.set('top', FEMALE_HAIR); params.set('facialHairProbability', '0') }
-  else if (g === 'male' || g === 'man') { params.set('top', MALE_HAIR); params.set('facialHairProbability', '25') }
+  else if (g === 'male' || g === 'man') { params.set('top', MALE_HAIR); params.set('facialHairProbability', '10') }
   return `https://api.dicebear.com/9.x/avataaars/svg?${params}`
 }
 
