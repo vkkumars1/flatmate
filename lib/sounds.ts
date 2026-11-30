@@ -51,7 +51,30 @@ export function playStepSound() {
   tone(659, 0.07, 0.12, 0.016)
 }
 
+/** Page change: a soft paper "whoosh" (band-passed noise sweep) plus a quiet low tick, not a chime. */
 export function playPageSound() {
-  tone(392, 0, 0.08, 0.018)
-  tone(523, 0.06, 0.12, 0.018)
+  if (typeof window === 'undefined' || !window.AudioContext) return
+  audioContext ??= new window.AudioContext()
+  if (audioContext.state === 'suspended') void audioContext.resume()
+  const ctx = audioContext
+  const now = ctx.currentTime
+  const length = Math.floor(ctx.sampleRate * 0.28)
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length)
+  const noise = ctx.createBufferSource()
+  noise.buffer = buffer
+  const filter = ctx.createBiquadFilter()
+  filter.type = 'bandpass'
+  filter.Q.value = 0.9
+  filter.frequency.setValueAtTime(500, now)
+  filter.frequency.exponentialRampToValueAtTime(2600, now + 0.22)
+  const gain = ctx.createGain()
+  gain.gain.setValueAtTime(0.0001, now)
+  gain.gain.exponentialRampToValueAtTime(0.05, now + 0.05)
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28)
+  noise.connect(filter).connect(gain).connect(ctx.destination)
+  noise.start(now)
+  noise.stop(now + 0.3)
+  tone(180, 0.2, 0.07, 0.02)
 }

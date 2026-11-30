@@ -33,16 +33,11 @@ function readDemoSwipes() {
   }
 }
 
-type DiscoverItem = { userId: string; name: string; age: number | null; city: string; photos?: string[]; score: number; topReasons: string[]; lifestyleChips: { label: string; same: boolean }[]; budgetMin: number; budgetMax: number }
+type DiscoverItem = { userId: string; name: string; gender?: string | null; age: number | null; city: string; photos?: string[]; score: number; topReasons: string[]; lifestyleChips: { label: string; same: boolean }[]; budgetMin: number; budgetMax: number }
 
 export async function getDiscover(cursor?: string) {
   if (USE_MOCKS) {
     await wait()
-    const portraits = [
-      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=900&q=85',
-    ]
     const reasons = [
       ['Early risers', 'Tidy shared spaces', 'Move-in dates align'],
       ['Plant lovers', 'Quiet weeknights', 'Similar rent range'],
@@ -54,7 +49,7 @@ export async function getDiscover(cursor?: string) {
       name: match.name,
       age: 26 + index,
       city: match.locality,
-      photos: [portraits[index % portraits.length]],
+      photos: [],
       score: match.score,
       topReasons: reasons[index % reasons.length],
       lifestyleChips: match.tags.map((label, chipIndex) => ({ label, same: chipIndex === 0 })),
@@ -81,13 +76,9 @@ export async function swipe(toUserId: string, action: 'like' | 'pass' | 'super')
 export async function getMatches() {
   if (USE_MOCKS) {
     await wait()
-    return mockMatches.map((match, index) => ({ matchId: match.id, otherUser: { id: `u_${index + 1}`, name: match.name, age: 26 + index, city: match.locality, occupation: ['Product designer', 'Architect', 'Brand strategist', 'Software engineer'][index % 4], avatar: [
-      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=240&h=240&q=80',
-      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=240&h=240&q=80',
-      'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=240&h=240&q=80',
-    ][index % 3] }, score: match.score, lastMessage: ['Your kitchen rules are a green flag.', 'Want to compare move-in dates?', 'I also believe in a quiet Sunday.', 'That neighborhood sounds perfect.'][index % 4], unreadCount: index === 0 ? 2 : index === 2 ? 1 : 0 }))
+    return mockMatches.map((match, index) => ({ matchId: match.id, otherUser: { id: `u_${index + 1}`, name: match.name, gender: null as string | null, age: 26 + index, city: match.locality, occupation: ['Product designer', 'Architect', 'Brand strategist', 'Software engineer'][index % 4], avatar: '' }, score: match.score, lastMessage: ['Your kitchen rules are a green flag.', 'Want to compare move-in dates?', 'I also believe in a quiet Sunday.', 'That neighborhood sounds perfect.'][index % 4], unreadCount: index === 0 ? 2 : index === 2 ? 1 : 0 }))
   }
-  const result = await api<{ items: Array<{ matchId: string; otherUser: { id: string; name: string; age: number | null; city: string | null; occupation: string | null; avatar: string | null }; score: number; lastMessage: { text?: string } | null; unreadCount: number }>; nextCursor?: string }>('/matches')
+  const result = await api<{ items: Array<{ matchId: string; otherUser: { id: string; name: string; gender?: string | null; age: number | null; city: string | null; occupation: string | null; avatar: string | null }; score: number; lastMessage: { text?: string } | null; unreadCount: number }>; nextCursor?: string }>('/matches')
   return result.items.map((match) => ({
     ...match,
     otherUser: { ...match.otherUser, name: match.otherUser.name ?? 'Flatmate', city: match.otherUser.city ?? '', occupation: match.otherUser.occupation ?? '', avatar: match.otherUser.avatar ?? '' },
@@ -228,4 +219,22 @@ export async function saveAgreement(matchId: string, rules: string[]) {
 export async function acceptAgreement(id: string) {
   if (USE_MOCKS) { await wait(); return { id, accepted: true } }
   return api(`/agreements/${encodeURIComponent(id)}/accept`, { method: 'PUT' })
+}
+
+// --- blocks: take effect immediately on the server; sockets tell both sides ---
+export type BlockedUser = { userId: string; name: string; gender: string | null; city: string | null; avatar: string | null }
+
+export async function getBlocks(): Promise<BlockedUser[]> {
+  if (USE_MOCKS) return []
+  return (await api<{ items: BlockedUser[] }>('/blocks')).items
+}
+
+export async function blockUser(targetUserId: string) {
+  if (USE_MOCKS) return
+  await api('/blocks', { method: 'POST', body: JSON.stringify({ targetUserId }) })
+}
+
+export async function unblockUser(userId: string) {
+  if (USE_MOCKS) return
+  await api(`/blocks/${encodeURIComponent(userId)}`, { method: 'DELETE' })
 }

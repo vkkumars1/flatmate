@@ -1,5 +1,6 @@
 'use client'
 
+import { Avatar } from '@/components/avatar'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowRight, Heart } from 'lucide-react'
 import Link from 'next/link'
@@ -10,7 +11,7 @@ import { getSocket } from '@/lib/socket'
 
 type Match = {
   matchId: string
-  otherUser: { id: string; name: string; age: number; city: string; occupation: string; avatar: string }
+  otherUser: { id: string; name: string; gender?: string | null; age: number; city: string; occupation: string; avatar: string }
   score: number
   lastMessage: string
   unreadCount: number
@@ -48,12 +49,18 @@ export function MatchesList() {
     socket.on('disconnect', onDisconnect)
     socket.on('connect_error', onDisconnect)
     socket.on('match', refresh)
+    socket.on('blocked', refresh)   // why: blocked matches disappear from both lists instantly
+    socket.on('unblocked', refresh)
+    socket.on('message', refresh)   // keep last message / unread badges live
 
     return () => {
       socket.off('connect', onConnect)
       socket.off('disconnect', onDisconnect)
       socket.off('connect_error', onDisconnect)
       socket.off('match', refresh)
+      socket.off('blocked', refresh)
+      socket.off('unblocked', refresh)
+      socket.off('message', refresh)
     }
   }, [mutate])
 
@@ -78,11 +85,7 @@ export function MatchesList() {
               <motion.div key={match.matchId} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * .06 }}>
                 <Link href={`/matches/${match.matchId}`} className="group flex items-center gap-4 rounded-2xl border-2 border-[#111] bg-white p-4 shadow-[3px_3px_0_#111] transition hover:-translate-y-0.5 hover:shadow-[5px_5px_0_#111] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff4d2e] md:gap-6 md:p-5">
                   <div className="relative size-[4.5rem] shrink-0 overflow-hidden rounded-xl border-2 border-[#111] bg-[#c8ff3d] md:size-20">
-                    {match.otherUser.avatar ? (
-                      <img src={match.otherUser.avatar} alt={`${match.otherUser.name} profile`} className="size-full object-cover" />
-                    ) : (
-                      <span className="grid size-full place-items-center font-display text-3xl font-bold" aria-hidden="true">{match.otherUser.name.charAt(0)}</span>
-                    )}
+                    <Avatar src={match.otherUser.avatar} seed={match.otherUser.id} gender={match.otherUser.gender} name={match.otherUser.name} className="size-full" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
