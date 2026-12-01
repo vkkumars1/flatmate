@@ -239,7 +239,7 @@ function Hero() {
 
 /**
  * Red strip with a scrolling row of flatmate horror stories.
- * The list is doubled so the loop looks seamless.
+ * The list is doubled so the loop has no visible gap.
  */
 function ProblemStrip() {
   return (

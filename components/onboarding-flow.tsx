@@ -6,6 +6,7 @@
  * Users who already finished their profile are sent straight to /discover.
  */
 
+import { CITIES } from '@/lib/cities'
 import { useEffect, useRef, useState } from 'react'
 import {
   AnimatePresence,
@@ -54,7 +55,7 @@ const steps: OnboardingStep[] = [
   'done',
 ]
 // Cities we support right now.
-const cities = ['Gurugram', 'Bangalore', 'Pune', 'Delhi', 'Mumbai']
+const cities = CITIES
 // Lifestyle habits the user can toggle. The same list is reused for deal-breakers.
 const habits = ['smoking', 'drinking', 'pets', 'diet', 'cooking', 'guests', 'noise'] as const
 // Friendly label for each habit key.

@@ -10,6 +10,7 @@ import { getRefreshToken } from '@/lib/api'
 import { getProfile } from '@/lib/mock-api'
 import { RestoringSession } from '@/components/auth-gate'
 
+/** Wraps the landing page. Shows the page to visitors, and moves signed-in users with a profile to /discover. */
 export function ReturningUser({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const user = useAuthStore((s) => s.user)

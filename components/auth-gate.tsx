@@ -3,7 +3,7 @@
 // Protects private pages. If nobody is signed in, it blurs the page and shows a log in / sign up card.
 // After a successful sign in it shows a short welcome screen before letting the user through.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { ArrowRight, Lock, Mail, Sparkles, UserRound } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
@@ -12,6 +12,7 @@ import { DEMO_ACCOUNT, signInEmail, signUpEmail, firstNameOf } from '@/lib/email
 import { isDemoMode, getRefreshToken } from '@/lib/api'
 import { GoogleSignIn } from '@/components/google-signin'
 import { playWelcomeSound } from '@/lib/sounds'
+import { wasAwayLong } from '@/lib/auth-api'
 
 // Pages anyone can open without signing in.
 const PUBLIC_PREFIXES = ['/', '/waking-up']
@@ -105,9 +106,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     )
   // Signed in and welcomed: show the real page.
   if (user) return <>{children}</>
-  // Someone who signed in before (a saved session exists) waits a moment while we restore it.
-  // A brand new visitor has nothing to restore, so they get the login card straight away.
-  if (!sessionHydrated && getRefreshToken()) return <RestoringSession />
+  // Until we know whether a saved session exists, show the plain restore screen. A brand new visitor has
+  // nothing to restore, so this lasts only an instant before the login card.
+  if (!sessionHydrated) return <RestoringSession />
 
   // Validates the form, then signs the user in or creates the account.
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -328,33 +329,33 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   )
 }
 
-/** Shown only to returning users while their saved session is restored. */
+/**
+ * Shown while a saved session is restored. After a normal refresh it is just the plain background for a
+ * moment (no text, no "welcome"). Only someone coming back after a long break sees "Restoring your session…".
+ * The server render and the first browser render are both plain, so nothing flickers.
+ */
 export function RestoringSession() {
   const reduceMotion = useReducedMotion()
+  const [showText, setShowText] = useState(false)
+  useEffect(() => setShowText(!!getRefreshToken() && wasAwayLong()), [])
   return (
-    <div
-      role="status"
-      className="fixed inset-0 z-50 grid place-items-center overflow-hidden bg-[#f4efe6] px-6 text-center"
-    >
-      <div aria-hidden="true" className="absolute -left-24 top-16 size-72 rounded-full bg-[#c8ff3d]/50 blur-3xl" />
-      <div aria-hidden="true" className="absolute -bottom-24 -right-16 size-80 rounded-full bg-[#bfe3ff]/70 blur-3xl" />
-      <motion.div
-        initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ type: 'spring', stiffness: 120, damping: 16 }}
-        className="relative"
-      >
+    <div role="status" aria-busy="true" className="fixed inset-0 z-50 grid place-items-center bg-[#f4efe6] px-6 text-center">
+      <span className="sr-only">Loading</span>
+      {showText && (
         <motion.div
-          aria-hidden="true"
-          animate={reduceMotion ? undefined : { rotate: [0, -8, 8, 0], y: [0, -6, 0] }}
-          transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
-          className="mx-auto grid size-16 place-items-center rounded-3xl border-2 border-[#111] bg-[#c8ff3d] shadow-[5px_5px_0_#111]"
+          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ type: 'spring', stiffness: 140, damping: 18 }}
         >
-          <Sparkles size={28} aria-hidden="true" />
+          <motion.span
+            aria-hidden="true"
+            animate={reduceMotion ? undefined : { rotate: 360 }}
+            transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+            className="mx-auto block size-8 rounded-full border-[3px] border-[#111]/15 border-t-[#ff4d2e]"
+          />
+          <p className="mt-4 font-mono text-[11px] uppercase tracking-[.18em] text-[#111]/60">Restoring your session…</p>
         </motion.div>
-        <p className="mt-6 font-display text-3xl font-black tracking-[-.04em]">Welcome back</p>
-        <p className="mt-2 font-mono text-[11px] uppercase tracking-[.18em] text-[#111]/55">Restoring your session…</p>
-      </motion.div>
+      )}
     </div>
   )
 }

@@ -32,6 +32,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { getDiscover, getMatches, saveFilters, swipe, type DiscoverFilters } from '@/lib/mock-api'
 import { ApiError } from '@/lib/api'
 import { useAuthStore } from '@/store/auth'
+import { CITIES } from '@/lib/cities'
 import { PaywallSheet } from '@/components/paywall-sheet'
 import { PurchaseCelebration } from '@/components/purchase-celebration'
 import { BoostSheet } from '@/components/boost-sheet'
@@ -246,7 +247,7 @@ function MatchOverlay({ match, onClose }: { match: DiscoverItem; onClose: () => 
 }
 
 // Filter choices for city. 'ALL' means any city.
-const CITY_OPTIONS = ['ALL', 'Gurugram', 'Bangalore', 'Pune', 'Delhi', 'Mumbai']
+const CITY_OPTIONS = ['ALL', ...CITIES]
 // Filter choices for budget, as [value sent to the API, label shown to the user].
 const BUDGET_OPTIONS: [NonNullable<DiscoverFilters['budget']>, string][] = [
   ['ANY', 'Any budget'],
@@ -704,6 +705,7 @@ type DeckSnapshot = {
 }
 // Per user and per tab. sessionStorage ends with the tab and logout wipes it, so nothing outlives the session.
 const snapshotKey = (userId: string) => `ff.deck.${userId}`
+/** Reads this tab's saved deck for the user, or null if there is none or it cannot be read. */
 function readSnapshot(userId: string): DeckSnapshot | null {
   try {
     return JSON.parse(sessionStorage.getItem(snapshotKey(userId)) ?? 'null')
@@ -978,7 +980,7 @@ export default function DiscoverFlow() {
   return (
     // overflow-x-clip stops a thrown card from making the page scroll sideways mid-flight.
     // It is not a transform, so the fixed overlays inside still cover the whole screen.
-    <main className="mx-auto min-h-screen max-w-7xl overflow-x-clip px-4 pb-28 pt-4 sm:px-5 md:px-8 md:pb-16 md:pt-14">
+    <main className="mx-auto min-h-screen max-w-7xl overflow-x-clip px-4 pb-8 pt-4 sm:px-5 md:px-8 md:pb-16 md:pt-14">
       {/* Header: title, swipes left and filter button */}
       <header className="mb-4 flex items-end justify-between gap-4 md:mb-8">
         <div>

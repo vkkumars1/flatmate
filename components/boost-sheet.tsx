@@ -12,6 +12,7 @@ import { useAuthStore } from '@/store/auth'
 import { playPaywallSound } from '@/lib/sounds'
 import { spring } from '@/lib/motion'
 
+/** The boost pack sheet. `onBought` gets the purchase result so the page can celebrate it. */
 export function BoostSheet({
   open,
   onClose,
@@ -41,6 +42,7 @@ export function BoostSheet({
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
+  // Opens checkout for the chosen pack. Closing the Razorpay window is not an error, so it gets a gentle note.
   async function buy() {
     setBusy(true)
     setError('')

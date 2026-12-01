@@ -3,8 +3,9 @@
 // The signed in user's profile screen. It loads the profile, lets the user edit and save it,
 // shows verification status, and lists blocked users with an unblock button.
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useAuthStore } from '@/store/auth'
+import { CITIES } from '@/lib/cities'
 import { Check, ChevronDown, LogOut, Moon, Pencil, ShieldCheck, Sun } from 'lucide-react'
 import { getBlocks, getProfile, saveProfile, unblockUser, type BlockedUser } from '@/lib/mock-api'
 import { getSocket } from '@/lib/socket'
@@ -43,13 +44,27 @@ export function ProfilePage() {
   const [dark, setDark] = useState(false)
   const [saved, setSaved] = useState(false)
   const [saveError, setSaveError] = useState('')
-  // Load the saved profile once when the page opens.
-  useEffect(() => {
-    getProfile()
-      .then((data) => setProfile((current) => ({ ...current, ...(data as Profile) })))
-      .catch(() => setSaveError('Could not load your profile. Try again.'))
-      .finally(() => setLoaded(true))
+  // True when the profile could not be loaded at all (so we must not claim it is unfinished).
+  const [loadFailed, setLoadFailed] = useState(false)
+  // Load the saved profile when the page opens. The free server can be slow to wake up, so we try up to
+  // 3 times before showing an error with a retry button.
+  const loadProfile = useCallback(async () => {
+    setLoadFailed(false)
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const data = await getProfile()
+        setProfile((current) => ({ ...current, ...(data as Profile) }))
+        setLoaded(true)
+        return
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 1500))
+      }
+    }
+    setLoadFailed(true)
   }, [])
+  useEffect(() => {
+    void loadProfile()
+  }, [loadProfile])
   // How many of the two checks (phone and email) are done.
   const verified = [profile.phone, profile.email].filter(Boolean).length
   // Merges a change into the local profile and clears any old save error.
@@ -151,7 +166,12 @@ export function ProfilePage() {
                   {profile.name || <span className="inline-block h-7 w-40 animate-pulse rounded bg-[#111]/15" />}
                 </h2>
                 <p className="min-h-6">
-                  {loaded ? (
+                  {loadFailed ? (
+                    <button type="button" onClick={() => void loadProfile()} className="font-mono text-xs uppercase underline">
+                      Could not load. Tap to retry
+                    </button>
+                  ) : loaded ? (
+                    // Only a profile that really has no city yet is unfinished.
                     profile.city || 'Finish onboarding to start matching'
                   ) : (
                     <span className="inline-block h-4 w-28 animate-pulse rounded bg-[#111]/15" />
@@ -227,11 +247,20 @@ export function ProfilePage() {
                     </label>
                     <label className="font-mono text-xs uppercase">
                       City
-                      <input
+                      {/* The same city list as onboarding and the filters, so everyone in a city finds each other */}
+                      <select
                         value={profile.city}
                         onChange={(e) => update({ city: e.target.value })}
                         className="mt-2 w-full border-2 border-current bg-transparent p-3 font-sans text-base"
-                      />
+                      >
+                        {profile.city && !(CITIES as readonly string[]).includes(profile.city) && (
+                          <option value={profile.city}>{profile.city}</option>
+                        )}
+                        {!profile.city && <option value="">Choose your city</option>}
+                        {CITIES.map((city) => (
+                          <option key={city}>{city}</option>
+                        ))}
+                      </select>
                     </label>
                   </>
                 ) : (

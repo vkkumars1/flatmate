@@ -3,7 +3,7 @@
 // The frame around every signed in page: top navbar on desktop, bottom tab bar on mobile,
 // smooth scrolling, and the auth gate that guards the page content.
 
-import { useReducedMotion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import useSWR from 'swr'
 import Lenis from 'lenis'
 import { Compass, Heart, UserRound, LogOut } from 'lucide-react'
@@ -137,22 +137,37 @@ function TabBar() {
   const matchCount = useMatchCount()
   if (pathname.startsWith('/onboarding')) return null
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-3 border-t-2 border-[#111] bg-[#f4efe6] pb-[env(safe-area-inset-bottom)] md:hidden">
-      {tabs.map(({ label, href, icon: Icon }) => (
-        <Link
-          key={href}
-          href={href}
-          className={`flex flex-col items-center gap-1 py-3 font-mono text-[9px] uppercase tracking-wider ${
-            pathname.startsWith(href) ? 'text-[#ff4d2e]' : ''
-          }`}
-        >
-          <span className="relative">
-            <Icon size={18} strokeWidth={2.5} />
-            {href === '/matches' && <CountBadge count={matchCount} className="absolute -right-3 -top-2" />}
-          </span>
-          <span>{label}</span>
-        </Link>
-      ))}
+    // A solid bar pinned to the bottom edge, like a native app. The page reserves exactly its height
+    // (see AppShell), so content always ends above it and nothing scrolls underneath.
+    <nav className="fixed inset-x-0 bottom-0 z-40 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-3 border-t-2 border-[#111] bg-[#f4efe6] pb-[env(safe-area-inset-bottom)] md:hidden">
+      {tabs.map(({ label, href, icon: Icon }) => {
+        const active = pathname.startsWith(href)
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? 'page' : undefined}
+            className={`relative flex flex-col items-center justify-center gap-1 font-mono text-[9px] uppercase tracking-wider ${
+              active ? 'text-[#ff4d2e]' : ''
+            }`}
+          >
+            {/* The active tab gets a small bar on top that slides between tabs */}
+            {active && (
+              <motion.span
+                layoutId="tab-indicator"
+                aria-hidden="true"
+                className="absolute inset-x-6 top-0 h-[3px] rounded-b-full bg-[#ff4d2e]"
+                transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+              />
+            )}
+            <span className="relative">
+              <Icon size={18} strokeWidth={2.5} />
+              {href === '/matches' && <CountBadge count={matchCount} className="absolute -right-3 -top-2" />}
+            </span>
+            <span>{label}</span>
+          </Link>
+        )
+      })}
     </nav>
   )
 }
@@ -175,12 +190,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       lenis.destroy()
     }
   }, [reduce])
+  // The tab bar is hidden during onboarding, so no space is kept for it there.
+  const showTabs = !usePathname().startsWith('/onboarding')
   // Page transitions and their sound live only in app/template.tsx. A second animated wrapper here played the
   // sound twice and left a permanent CSS perspective, which breaks position:fixed overlays (match popup, paywall).
   return (
     <div className="min-h-screen overflow-x-hidden">
       <Navbar />
-      <main>
+      {/* On phones, leave room for the tab bar so the end of every page sits right above it */}
+      <main className={showTabs ? 'pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0' : ''}>
         <AuthGate>{children}</AuthGate>
       </main>
       {/* Live "match request from ..." pop-up, on every page */}

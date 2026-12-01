@@ -24,8 +24,9 @@ declare global {
   }
 }
 
-// Loads the Google script once, shared by every caller.
+// The one shared load of Google's script.
 let scriptPromise: Promise<void> | null = null
+/** Adds Google's script to the page once. If it fails to load, the next call tries again. */
 function loadGoogleScript() {
   scriptPromise ??= new Promise<void>((resolve, reject) => {
     const s = document.createElement('script')

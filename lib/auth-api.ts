@@ -130,6 +130,12 @@ export async function hydrateSession() {
     return user
   }
 
+  // Nothing saved means a brand new visitor (or someone who logged out): no need to ask the server.
+  if (!getRefreshToken()) {
+    useAuthStore.getState().clearSession()
+    return null
+  }
+
   // The server runs on Render's free tier, which can take about 50 seconds to wake up.
   // A timeout does not mean the user is logged out, so we keep retrying while we still have a refresh token.
   // Only a real 401 ends the session, because that is when refresh() clears the token.
@@ -151,4 +157,28 @@ export async function hydrateSession() {
   useAuthStore.getState().clearSession()
   setAccessToken(null)
   return null
+}
+
+// When this browser was last used while signed in. A refresh soon after is quiet; coming back after a long
+// break shows "Restoring your session…". Logout wipes localStorage, so this goes too.
+const ACTIVE_KEY = 'ff.lastActive'
+const AWAY_MS = 30 * 60_000
+
+/** Notes that the signed-in user is using the app right now. */
+export function markActive() {
+  try {
+    localStorage.setItem(ACTIVE_KEY, String(Date.now()))
+  } catch {
+    // Storage blocked: we just show the restore text a little more often.
+  }
+}
+
+/** True when the user has been away for more than 30 minutes (or we have no record). */
+export function wasAwayLong() {
+  try {
+    const at = Number(localStorage.getItem(ACTIVE_KEY))
+    return !at || Date.now() - at > AWAY_MS
+  } catch {
+    return true
+  }
 }

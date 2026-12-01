@@ -153,7 +153,7 @@ export function MatchesList() {
   }, [mutate])
 
   return (
-    <main className="mx-auto min-h-screen max-w-5xl px-5 pb-28 pt-8 md:px-8 md:pt-16">
+    <main className="mx-auto min-h-screen max-w-5xl px-5 pb-8 pt-8 md:px-8 md:pt-16">
       {/* Header: title, intro text and live connection status */}
       <header className="flex flex-col gap-6 border-b-2 border-[#111] pb-7 sm:flex-row sm:items-end sm:justify-between">
         <div>

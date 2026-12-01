@@ -15,6 +15,7 @@ import { Burst } from '@/components/ui/motion-kit'
 import { haptic, spring } from '@/lib/motion'
 import { playMatchSound, playMessageSound } from '@/lib/sounds'
 
+/** Listens for match requests on every page and shows them one at a time. */
 export function MatchRequests() {
   const user = useAuthStore((s) => s.user)
   const router = useRouter()
@@ -39,6 +40,7 @@ export function MatchRequests() {
     }
   }, [user])
 
+  // Sends the answer for the request on screen, then moves on to the next one.
   async function answer(accept: boolean) {
     if (!current || busy) return
     setBusy(true)

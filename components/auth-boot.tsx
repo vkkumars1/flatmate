@@ -3,7 +3,7 @@
 // logs out. It renders nothing.
 
 import { useEffect, useRef } from 'react'
-import { hydrateSession, watchForLogoutInOtherTabs } from '@/lib/auth-api'
+import { hydrateSession, markActive, watchForLogoutInOtherTabs } from '@/lib/auth-api'
 import { useAuthStore } from '@/store/auth'
 
 /**
@@ -20,5 +20,19 @@ export function AuthBoot() {
   }, [])
   // Logging out in one tab logs out every tab.
   useEffect(() => watchForLogoutInOtherTabs(), [])
+  // While signed in, remember that the app is in use: now, every minute, and when the tab is hidden or closed.
+  const signedIn = useAuthStore((s) => !!s.user)
+  useEffect(() => {
+    if (!signedIn) return
+    markActive()
+    const id = window.setInterval(markActive, 60_000)
+    window.addEventListener('pagehide', markActive)
+    document.addEventListener('visibilitychange', markActive)
+    return () => {
+      window.clearInterval(id)
+      window.removeEventListener('pagehide', markActive)
+      document.removeEventListener('visibilitychange', markActive)
+    }
+  }, [signedIn])
   return null
 }

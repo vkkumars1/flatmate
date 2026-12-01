@@ -551,6 +551,8 @@ function AgreementTab({
     // Only handle updates for this match.
     const onAgreement = (value: AgreementRecord) => {
       if (value.matchId !== matchId) return
+      // The other person changed the rules: show their version right away.
+      if (Array.isArray(value.rules)) setSelected(value.rules as string[])
       setAgreement((previous) => {
         if (value.acceptedByA && value.acceptedByB && !(previous?.acceptedByA && previous?.acceptedByB))
           setCelebrate(true)
@@ -807,7 +809,7 @@ export function MatchDetail({ matchId }: { matchId: string }) {
       </main>
     )
   return (
-    <main className="mx-auto min-h-screen max-w-6xl px-5 pb-28 pt-8 md:px-8 md:pt-12">
+    <main className="mx-auto min-h-screen max-w-6xl px-5 pb-8 pt-8 md:px-8 md:pt-12">
       {/* Back link */}
       <Link
         href="/matches"
