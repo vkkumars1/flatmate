@@ -144,8 +144,9 @@ export function PricingPage() {
                 payment succeeds.
               </p>
               <p className="mt-3 text-xs text-[#111]/70">
-                Demo (test mode): card <span className="font-mono">{TEST_PAYMENT.card}</span>, any future
-                date, any CVV. Or UPI <span className="font-mono">{TEST_PAYMENT.upi}</span>.
+                Demo (test mode): UPI <span className="font-mono">{TEST_PAYMENT.upi}</span>, or Indian test
+                card <span className="font-mono">{TEST_PAYMENT.card}</span>, any future date, any CVV, OTP{' '}
+                <span className="font-mono">{TEST_PAYMENT.otp}</span>.
               </p>
               {error && (
                 <p className="mt-3 border-2 border-[#111] bg-white p-2 font-mono text-xs text-[#ff4d2e]">

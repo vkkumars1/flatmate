@@ -219,8 +219,9 @@ export function PaywallSheet({
                 Demo payment (test mode)
               </b>
               <br />
-              Card <span className="font-mono text-[#111]">{TEST_PAYMENT.card}</span>, any future date, any
-              CVV. Or UPI <span className="font-mono text-[#111]">{TEST_PAYMENT.upi}</span>.
+              Easiest: UPI <span className="font-mono text-[#111]">{TEST_PAYMENT.upi}</span>. Or Indian test
+              card <span className="font-mono text-[#111]">{TEST_PAYMENT.card}</span>, any future date, any
+              CVV, OTP <span className="font-mono text-[#111]">{TEST_PAYMENT.otp}</span>.
             </div>
 
             {/* Checkout error or a gentle note, then the main buy button and a dismiss link */}

@@ -38,8 +38,13 @@ export const PLANS = [
   },
 ]
 
-/** Test details for the Razorpay demo checkout (test mode only, no real money moves). */
-export const TEST_PAYMENT = { card: '4111 1111 1111 1111', upi: 'success@razorpay' }
+/**
+ * Test details for the Razorpay demo checkout (test mode only, no real money moves).
+ * The card must be an Indian (domestic) test card: Razorpay accounts refuse international cards
+ * unless they are switched on, and the common 4111 1111 1111 1111 counts as international.
+ * Source: razorpay.com/docs/payments/payments/test-card-details
+ */
+export const TEST_PAYMENT = { card: '4100 2800 0000 1007', otp: '1234', upi: 'success@razorpay' }
 
 /**
  * Buys a plan for the current user and returns what they have now.

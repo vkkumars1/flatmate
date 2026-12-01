@@ -708,6 +708,18 @@ export default function DiscoverFlow() {
 
   // Fetch a page of cards. With a cursor we add to the end of the deck, without one we replace it.
   // The reply also carries the saved filters, the user's city and the swipe allowance.
+  /**
+   * Re-reads only the swipe counters from the server, leaving the deck and the current card alone.
+   * Runs when the paywall closes: if a payment went through (for example confirmed by Razorpay's webhook
+   * after a retry), the new swipes show up without a reload.
+   */
+  const refreshQuota = useCallback(async () => {
+    const result = await getDiscover().catch(() => null)
+    if (!result) return
+    if ('swipesLeft' in result) setSwipesLeft(result.swipesLeft ?? null)
+    if ('bonusSwipes' in result) setBonusSwipes(result.bonusSwipes ?? 0)
+  }, [])
+
   const load = useCallback(async (next?: string) => {
     const result = await getDiscover(next)
     setCards((current) => (next ? [...current, ...result.items] : result.items))
@@ -1107,7 +1119,10 @@ export default function DiscoverFlow() {
       <PaywallSheet
         open={!!paywall}
         resetsAt={paywall?.resetsAt}
-        onClose={() => setPaywall(null)}
+        onClose={() => {
+          setPaywall(null)
+          void refreshQuota()
+        }}
         onUpgraded={(result) => {
           setSwipesLeft(result.swipesLeft)
           setBonusSwipes(result.bonusSwipes)

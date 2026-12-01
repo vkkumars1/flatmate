@@ -91,12 +91,15 @@ function loadScript(): Promise<void> {
 /**
  * Loads Razorpay if needed and opens the payment popup.
  * On success it passes the order id, payment id and signature to onSuccess.
- * Closing the popup without paying calls onFailure.
+ * Closing the popup without paying calls onFailure (with the last failure reason, if an attempt failed).
+ * A failed attempt alone does not call it, because the user can retry inside the popup.
  */
 export async function openRazorpayCheckout(input: OpenCheckoutInput) {
   await loadScript()
   const Razorpay = window.Razorpay
   if (!Razorpay) throw new Error('Razorpay checkout unavailable')
+  // The reason of the last failed attempt, if any. Passed on if the user then closes the window.
+  let lastFailure: string | undefined
   const checkout = new Razorpay({
     key: input.keyId,
     order_id: input.orderId,
@@ -117,9 +120,14 @@ export async function openRazorpayCheckout(input: OpenCheckoutInput) {
         signature: resp.razorpay_signature,
       })
     },
-    modal: { ondismiss: () => input.onFailure?.() },
+    // Closing the window ends the purchase. If an attempt had failed before, pass its reason along.
+    modal: { ondismiss: () => input.onFailure?.(lastFailure) },
   })
-  // A declined card or failed UPI payment: report Razorpay's reason instead of leaving the user waiting.
-  checkout.on('payment.failed', (resp) => input.onFailure?.(resp.error?.description ?? 'Payment failed'))
+  // A declined card or failed UPI attempt does NOT end the purchase: Razorpay keeps its window open with a
+  // retry screen, and a retry that succeeds still calls the handler above. So we only remember the reason.
+  // (Ending the purchase here meant a successful retry was ignored and the swipes never showed up.)
+  checkout.on('payment.failed', (resp) => {
+    lastFailure = resp.error?.description ?? 'Payment failed'
+  })
   checkout.open()
 }
