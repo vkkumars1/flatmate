@@ -31,6 +31,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { getDiscover, getMatches, saveFilters, swipe, type DiscoverFilters } from '@/lib/mock-api'
 import { ApiError } from '@/lib/api'
+import { useAuthStore } from '@/store/auth'
 import { PaywallSheet } from '@/components/paywall-sheet'
 import { PurchaseCelebration } from '@/components/purchase-celebration'
 import { BoostSheet } from '@/components/boost-sheet'
@@ -690,6 +691,27 @@ function SwipeButton({
   )
 }
 
+/** What we keep in sessionStorage so a refresh paints the deck and counters instantly. */
+type DeckSnapshot = {
+  cards: DiscoverItem[]
+  cursor?: string
+  swipesLeft: number | null
+  bonusSwipes: number
+  boostsLeft: number | null
+  dailyLimit: number
+  filters: DiscoverFilters
+  myCity?: string
+}
+// Per user and per tab. sessionStorage ends with the tab and logout wipes it, so nothing outlives the session.
+const snapshotKey = (userId: string) => `ff.deck.${userId}`
+function readSnapshot(userId: string): DeckSnapshot | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(snapshotKey(userId)) ?? 'null')
+  } catch {
+    return null
+  }
+}
+
 /**
  * The discover screen. It owns the card deck, the filters, the swipe allowance and all overlays.
  */
@@ -760,10 +782,34 @@ export default function DiscoverFlow() {
     setLoading(false)
   }, [])
 
-  // Load the first page when the screen opens.
+  // Load the first page when the screen opens. If this tab already has a snapshot, show it at once
+  // (no spinner after a refresh), then the server's fresh copy replaces it.
+  const userId = useAuthStore((s) => s.user?.id)
   useEffect(() => {
+    const snap = userId ? readSnapshot(userId) : null
+    if (snap?.cards.length) {
+      setCards(snap.cards)
+      setCursor(snap.cursor)
+      setSwipesLeft(snap.swipesLeft)
+      setBonusSwipes(snap.bonusSwipes)
+      setBoostsLeft(snap.boostsLeft)
+      setDailyLimit(snap.dailyLimit)
+      setFilters(snap.filters)
+      setMyCity(snap.myCity)
+      setLoading(false)
+    }
     void load()
-  }, [load])
+  }, [load, userId])
+  // Keep the snapshot up to date (only the first 20 cards, to stay small).
+  useEffect(() => {
+    if (!userId || loading) return
+    try {
+      const snap: DeckSnapshot = { cards: cards.slice(0, 20), cursor, swipesLeft, bonusSwipes, boostsLeft, dailyLimit, filters, myCity }
+      sessionStorage.setItem(snapshotKey(userId), JSON.stringify(snap))
+    } catch {
+      // Storage full or blocked (private mode): the deck still works, it just loads from the server.
+    }
+  }, [userId, loading, cards, cursor, swipesLeft, bonusSwipes, boostsLeft, dailyLimit, filters, myCity])
 
   /**
    * Shows the match popup for a match the server made (not the card on screen).
@@ -868,6 +914,14 @@ export default function DiscoverFlow() {
     pending.current.add(active.userId)
     seen.current.add(active.userId)
     const removed = active
+    // Count down straight away, one per swipe (or one boost), so the number moves with your finger.
+    // The server's reply then sets the exact numbers, and a failed swipe puts the old ones back.
+    const before = { swipesLeft, bonusSwipes, boostsLeft }
+    if (action === 'super') setBoostsLeft((n) => (n == null ? n : Math.max(0, n - 1)))
+    else {
+      setSwipesLeft((n) => (n == null ? n : Math.max(0, n - 1)))
+      if (swipesLeft !== null && bonusSwipes > 0 && swipesLeft <= bonusSwipes) setBonusSwipes((n) => Math.max(0, n - 1))
+    }
     setFling({ action, velocity })
     setCards((current) => current.slice(1))
     setExpanded(null)
@@ -877,7 +931,7 @@ export default function DiscoverFlow() {
       if ('bonusSwipes' in result) setBonusSwipes(result.bonusSwipes ?? 0)
       if ('boostsLeft' in result && typeof result.boostsLeft === 'number') setBoostsLeft(result.boostsLeft)
       if (action === 'super' && !result.matched) setToast(`Boosted ${removed.name.split(' ')[0]}. They’ll see you first ⚡`)
-      // Every 10th swipe brings a demo match with someone, even after a pass.
+      // The 3rd or 4th swipe, then every 10th, brings a demo match, even after a pass.
       if ('bonusMatch' in result && result.bonusMatch) showServerMatch(result.bonusMatch.matchId)
       playSwipeSound(action !== 'pass')
       if (result.matched && action !== 'pass') {
@@ -888,6 +942,9 @@ export default function DiscoverFlow() {
     } catch (cause) {
       setCards((current) => [removed, ...current])
       seen.current.delete(removed.userId)
+      setSwipesLeft(before.swipesLeft)
+      setBonusSwipes(before.bonusSwipes)
+      setBoostsLeft(before.boostsLeft)
       // The free daily limit is reached. Show the upgrade sheet instead of a vague error.
       if (cause instanceof ApiError && cause.code === 'BOOST_LIMIT') {
         setBoostsLeft(0)
