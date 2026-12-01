@@ -1,6 +1,6 @@
 'use client'
 // "Hurray, plan added!" popup shown right after a successful payment.
-// It shows what was bought (+100 swipes or Unlimited for 30 days), counts the new swipes up, and sends the
+// It shows what was bought (+40 swipes, Unlimited for 30 days, or a boost pack), counts them up, and sends the
 // user straight back to swiping on the same page, with their deck and progress exactly where they left it.
 
 import { useEffect } from 'react'
@@ -12,7 +12,7 @@ import {
   useReducedMotion,
   useTransform,
 } from 'framer-motion'
-import { Infinity as InfinityIcon, Ticket } from 'lucide-react'
+import { Infinity as InfinityIcon, Ticket, Zap } from 'lucide-react'
 import { Burst } from '@/components/ui/motion-kit'
 import { haptic, spring } from '@/lib/motion'
 import { playCelebrationSound } from '@/lib/sounds'
@@ -28,7 +28,9 @@ export function PurchaseCelebration({
 }) {
   const reduce = useReducedMotion()
   const unlimited = result?.bought === 'BOOST'
-  const added = result?.addedSwipes ?? 0
+  // Boost packs celebrate boosts instead of swipes.
+  const boosts = !!result?.bought.startsWith('BOOSTS_')
+  const added = (boosts ? result?.addedBoosts : result?.addedSwipes) ?? 0
 
   // The big number counts up from 0 to the swipes added, like coins dropping into a wallet.
   const count = useMotionValue(0)
@@ -85,7 +87,7 @@ export function PurchaseCelebration({
               animate={{ scale: 1, rotate: 6 }}
               transition={{ ...spring.bouncy, delay: 0.5 }}
             >
-              Plan added
+              {boosts ? 'Boost added' : 'Plan added'}
             </motion.span>
 
             {/* Tickets fanning out, with confetti bursting behind them */}
@@ -95,13 +97,15 @@ export function PurchaseCelebration({
                 <motion.span
                   key={i}
                   aria-hidden="true"
-                  className={`absolute grid h-24 w-20 place-items-center rounded-2xl border-2 border-[#111] shadow-[4px_4px_0_#111] ${i === 0 ? 'z-10 bg-[#c8ff3d]' : 'bg-[#bfe3ff]'}`}
+                  className={`absolute grid h-24 w-20 place-items-center rounded-2xl border-2 border-[#111] shadow-[4px_4px_0_#111] ${i === 0 ? 'z-10 bg-[#c8ff3d]' : boosts ? 'bg-[#f8d765]' : 'bg-[#bfe3ff]'}`}
                   initial={{ y: 60, rotate: 0, opacity: 0 }}
                   animate={{ y: i === 0 ? -6 : 4, rotate: i * 14, x: i * 34, opacity: 1 }}
                   transition={{ ...spring.bouncy, delay: 0.15 + (i + 1) * 0.07 }}
                 >
                   {i === 0 &&
-                    (unlimited ? (
+                    (boosts ? (
+                      <Zap size={32} strokeWidth={2.5} fill="#f8d765" />
+                    ) : unlimited ? (
                       <InfinityIcon size={34} strokeWidth={2.5} />
                     ) : (
                       <Ticket size={30} strokeWidth={2.5} />
@@ -151,10 +155,16 @@ export function PurchaseCelebration({
                 <p className="font-display text-6xl font-extrabold tabular-nums tracking-[-.06em] text-[#ff4d2e]">
                   <motion.span>{shown}</motion.span>
                 </p>
-                <p className="mt-1 text-sm text-[#111]/70">
-                  swipes added. You have <b className="text-[#111]">{result.swipesLeft ?? 0}</b> swipes ready
-                  to go.
-                </p>
+                {boosts ? (
+                  <p className="mt-1 text-sm text-[#111]/70">
+                    boosts added. You have <b className="text-[#111]">{result.boostsLeft}</b> boosts ready to go.
+                  </p>
+                ) : (
+                  <p className="mt-1 text-sm text-[#111]/70">
+                    swipes added. You have <b className="text-[#111]">{result.swipesLeft ?? 0}</b> swipes ready
+                    to go.
+                  </p>
+                )}
               </motion.div>
             )}
 

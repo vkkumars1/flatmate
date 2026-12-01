@@ -1,7 +1,7 @@
 'use client'
 
 // Upgrade sheet shown when a user runs out of swipes.
-// It lets them pick a Swipe Pack (+100 swipes) or Unlimited (30 days) and opens Razorpay checkout.
+// It lets them pick a Swipe Pack (+40 swipes) or Unlimited (30 days) and opens Razorpay checkout.
 // After a successful payment it hands the result to the page, which shows the celebration and keeps swiping.
 
 import { useEffect, useState } from 'react'
@@ -241,7 +241,7 @@ export function PaywallSheet({
                 ? 'Waiting for payment…'
                 : selected === 'BOOST'
                   ? 'Pay ₹299 for Unlimited'
-                  : 'Pay ₹199 for +100 swipes'}
+                  : 'Pay ₹199 for +40 swipes'}
             </button>
             <button
               type="button"

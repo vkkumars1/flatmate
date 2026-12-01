@@ -8,8 +8,9 @@ import { useRouter, usePathname } from 'next/navigation'
 import { ArrowRight, Lock, Mail, Sparkles, UserRound } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useAuthStore } from '@/store/auth'
-import { DEMO_ACCOUNT, signInEmail, signUpEmail } from '@/lib/email-auth'
-import { isDemoMode } from '@/lib/api'
+import { DEMO_ACCOUNT, signInEmail, signUpEmail, firstNameOf } from '@/lib/email-auth'
+import { isDemoMode, getRefreshToken } from '@/lib/api'
+import { GoogleSignIn } from '@/components/google-signin'
 import { playWelcomeSound } from '@/lib/sounds'
 
 // Pages anyone can open without signing in.
@@ -104,16 +105,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     )
   // Signed in and welcomed: show the real page.
   if (user) return <>{children}</>
-  // We are still checking the saved refresh token, so wait before showing the form.
-  if (!sessionHydrated)
-    return (
-      <div
-        className="grid min-h-[60vh] place-items-center bg-[#f4efe6] px-6 text-center font-mono text-xs uppercase tracking-[0.16em] text-[#111]/60"
-        role="status"
-      >
-        Restoring your session…
-      </div>
-    )
+  // Someone who signed in before (a saved session exists) waits a moment while we restore it.
+  // A brand new visitor has nothing to restore, so they get the login card straight away.
+  if (!sessionHydrated && getRefreshToken()) return <RestoringSession />
 
   // Validates the form, then signs the user in or creates the account.
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -133,7 +127,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         mode === 'signup'
           ? await signUpEmail(email, password, name.trim())
           : await signInEmail(email, password)
-      setWelcomeName(session.user.name || name.trim() || 'friend')
+      setWelcomeName(firstNameOf({ user: { ...session.user, name: session.user.name || name.trim() } }))
       playWelcomeSound()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Authentication failed. Please try again.')
@@ -148,7 +142,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     try {
       setBusy(true)
       const session = await signInEmail(DEMO_ACCOUNT.email, DEMO_ACCOUNT.password)
-      setWelcomeName(session.user.name || 'friend')
+      setWelcomeName(firstNameOf(session))
       playWelcomeSound()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Demo sign-in failed')
@@ -275,6 +269,18 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             </button>
           </form>
 
+          {/* Continue with Google, under the form */}
+          {!demoMode && (
+            <GoogleSignIn
+              onSignedIn={(first) => {
+                setError(null)
+                setWelcomeName(first)
+                playWelcomeSound()
+              }}
+              onError={setError}
+            />
+          )}
+
           {/* Demo account box, only shown when the API is in demo mode */}
           {demoMode && (
             <section
@@ -318,6 +324,37 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           </button>
         </section>
       </div>
+    </div>
+  )
+}
+
+/** Shown only to returning users while their saved session is restored. */
+export function RestoringSession() {
+  const reduceMotion = useReducedMotion()
+  return (
+    <div
+      role="status"
+      className="fixed inset-0 z-50 grid place-items-center overflow-hidden bg-[#f4efe6] px-6 text-center"
+    >
+      <div aria-hidden="true" className="absolute -left-24 top-16 size-72 rounded-full bg-[#c8ff3d]/50 blur-3xl" />
+      <div aria-hidden="true" className="absolute -bottom-24 -right-16 size-80 rounded-full bg-[#bfe3ff]/70 blur-3xl" />
+      <motion.div
+        initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 120, damping: 16 }}
+        className="relative"
+      >
+        <motion.div
+          aria-hidden="true"
+          animate={reduceMotion ? undefined : { rotate: [0, -8, 8, 0], y: [0, -6, 0] }}
+          transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+          className="mx-auto grid size-16 place-items-center rounded-3xl border-2 border-[#111] bg-[#c8ff3d] shadow-[5px_5px_0_#111]"
+        >
+          <Sparkles size={28} aria-hidden="true" />
+        </motion.div>
+        <p className="mt-6 font-display text-3xl font-black tracking-[-.04em]">Welcome back</p>
+        <p className="mt-2 font-mono text-[11px] uppercase tracking-[.18em] text-[#111]/55">Restoring your session…</p>
+      </motion.div>
     </div>
   )
 }

@@ -475,7 +475,7 @@ function Pricing() {
           {/* Plans as [name, price, tagline, description] */}
           {[
             ['Free', '₹0', '10 swipes a day', 'Build your profile, swipe, match and chat'],
-            ['Swipe Pack', '₹199', '+100 swipes', 'Extra swipes that never expire, plus a Verified badge'],
+            ['Swipe Pack', '₹199', '+40 swipes', 'Extra swipes that never expire, plus a Verified badge'],
             ['Unlimited', '₹299', '30 days', 'Swipe as much as you like, top of the discover stack'],
           ].map(([name, price, sub, copy], i) => (
             <Reveal key={name} delay={i * 0.06}>

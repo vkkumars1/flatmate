@@ -13,6 +13,7 @@ import { useEffect } from 'react'
 import { getMatches } from '@/lib/mock-api'
 import { getSocket } from '@/lib/socket'
 import { AuthGate } from './auth-gate'
+import { MatchRequests } from './match-requests'
 import { useAuthStore } from '@/store/auth'
 import { logout } from '@/lib/auth-api'
 
@@ -28,7 +29,8 @@ function useMatchCount() {
   const user = useAuthStore((s) => s.user)
   const { data, mutate } = useSWR(
     user ? ['match-count', user.id] : null,
-    async () => (await getMatches()).length,
+    // Matches with something new to read (a fresh match says hi within seconds), shown as a red badge.
+    async () => (await getMatches()).filter((m: { unreadCount?: number }) => (m.unreadCount ?? 0) > 0).length,
     { refreshInterval: 30000 },
   )
   // Refresh the count whenever a match is made, or someone is blocked or unblocked.
@@ -38,22 +40,30 @@ function useMatchCount() {
     const refresh = () => {
       void mutate()
     }
-    for (const event of ['match', 'blocked', 'unblocked']) socket.on(event, refresh)
+    const events = ['match', 'message', 'read', 'blocked', 'unblocked']
+    for (const event of events) socket.on(event, refresh)
     return () => {
-      for (const event of ['match', 'blocked', 'unblocked']) socket.off(event, refresh)
+      for (const event of events) socket.off(event, refresh)
     }
   }, [user, mutate])
+  // Opening or leaving a chat marks messages read, so re-count when the page changes.
+  const pathname = usePathname()
+  useEffect(() => {
+    if (user) void mutate()
+  }, [pathname, user, mutate])
   return user ? (data ?? 0) : 0
 }
 
 /** Small red badge with the match count. Hidden when the count is zero, capped at 99+. */
-function CountBadge({ count, className = '' }: { count: number; className?: string }) {
+function CountBadge({ count, className = 'relative' }: { count: number; className?: string }) {
   if (!count) return null
   return (
     <span
-      aria-label={`${count} matches`}
-      className={`grid min-w-[18px] place-items-center rounded-full border-2 border-[#111] bg-[#ff4d2e] px-1 font-mono text-[9px] font-black leading-[14px] text-white ${className}`}
+      aria-label={`${count} new`}
+      className={`isolate grid min-w-[18px] place-items-center rounded-full border-2 border-[#111] bg-[#ff4d2e] px-1 font-mono text-[9px] font-black leading-[14px] text-white ${className}`}
     >
+      {/* A soft red pulse so a new match catches the eye */}
+      <span aria-hidden="true" className="absolute inset-0 -z-10 animate-ping rounded-full bg-[#ff4d2e]/60" />
       {count > 99 ? '99+' : count}
     </span>
   )
@@ -173,6 +183,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main>
         <AuthGate>{children}</AuthGate>
       </main>
+      {/* Live "match request from ..." pop-up, on every page */}
+      <MatchRequests />
       <TabBar />
     </div>
   )

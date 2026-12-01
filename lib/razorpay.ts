@@ -41,7 +41,7 @@ export type OpenCheckoutInput = {
   orderId: string
   amount: number
   keyId: string
-  plan: 'VERIFIED' | 'BOOST'
+  plan: 'VERIFIED' | 'BOOST' | 'BOOSTS_2' | 'BOOSTS_4' | 'BOOSTS_8'
   name?: string
   email?: string
   phone?: string
@@ -106,7 +106,12 @@ export async function openRazorpayCheckout(input: OpenCheckoutInput) {
     amount: input.amount,
     currency: 'INR',
     name: 'FlatFit',
-    description: input.plan === 'VERIFIED' ? 'Swipe Pack: +100 swipes' : 'Unlimited swipes for 30 days',
+    description:
+      input.plan === 'VERIFIED'
+        ? 'Swipe Pack: +40 swipes'
+        : input.plan === 'BOOST'
+          ? 'Unlimited swipes for 30 days'
+          : `Boost pack: +${input.plan.split('_')[1]} boosts`,
     prefill: {
       name: input.name,
       email: input.email,

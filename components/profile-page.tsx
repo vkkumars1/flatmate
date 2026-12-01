@@ -4,6 +4,7 @@
 // shows verification status, and lists blocked users with an unblock button.
 
 import { useEffect, useState } from 'react'
+import { useAuthStore } from '@/store/auth'
 import { Check, ChevronDown, LogOut, Moon, Pencil, ShieldCheck, Sun } from 'lucide-react'
 import { getBlocks, getProfile, saveProfile, unblockUser, type BlockedUser } from '@/lib/mock-api'
 import { getSocket } from '@/lib/socket'
@@ -33,7 +34,11 @@ type Profile = {
  * Profile screen: header with theme toggle and log out, profile card, editable sections, bio, and blocked users.
  */
 export function ProfilePage() {
-  const [profile, setProfile] = useState<Profile>({ name: '', city: '', bio: '', plan: 'FREE' })
+  // Start from the signed-in user we already have, so the real name and avatar show on the very first paint
+  // (no "Your name" placeholder that jumps when the profile arrives).
+  const authUser = useAuthStore((s) => s.user)
+  const [profile, setProfile] = useState<Profile>({ name: authUser?.name ?? '', city: '', bio: '', plan: 'FREE' })
+  const [loaded, setLoaded] = useState(false)
   const [open, setOpen] = useState('basics')
   const [dark, setDark] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -43,6 +48,7 @@ export function ProfilePage() {
     getProfile()
       .then((data) => setProfile((current) => ({ ...current, ...(data as Profile) })))
       .catch(() => setSaveError('Could not load your profile. Try again.'))
+      .finally(() => setLoaded(true))
   }, [])
   // How many of the two checks (phone and email) are done.
   const verified = [profile.phone, profile.email].filter(Boolean).length
@@ -123,19 +129,34 @@ export function ProfilePage() {
         <section className="mb-8 grid gap-5 md:grid-cols-[1.4fr_1fr]">
           <div className="border-2 border-current bg-[#c8ff3d] p-6 text-[#111] shadow-[6px_6px_0_#111]">
             <div className="flex items-center gap-5">
-              <div className="grid h-24 w-24 place-items-center overflow-hidden rounded-full border-4 border-[#111] bg-[#bfe3ff] text-3xl font-black">
-                <Avatar
-                  src={profile.photos?.[0]}
-                  seed={profile.id ?? profile.name}
-                  gender={profile.gender}
-                  name={profile.name || 'You'}
-                  className="size-full"
-                />
+              <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-full border-4 border-[#111] bg-[#bfe3ff] text-3xl font-black">
+                {/* A fixed-size placeholder until the profile loads, then the avatar. Same box, so nothing jumps. */}
+                {loaded ? (
+                  <Avatar
+                    src={profile.photos?.[0]}
+                    seed={authUser?.id ?? profile.name}
+                    gender={profile.gender}
+                    name={profile.name || 'You'}
+                    className="size-full"
+                  />
+                ) : (
+                  <span aria-hidden="true" className="size-full animate-pulse bg-[#111]/10" />
+                )}
               </div>
-              <div>
-                <p className="font-mono text-xs uppercase">{profile.plan} plan</p>
-                <h2 className="mt-1 text-3xl font-black">{profile.name || 'Your name'}</h2>
-                <p>{profile.city || 'Finish onboarding to start matching'}</p>
+              <div className="min-w-0">
+                <p className="font-mono text-xs uppercase">
+                  {loaded ? `${profile.plan} plan` : <span className="inline-block h-3 w-20 animate-pulse rounded bg-[#111]/15" />}
+                </p>
+                <h2 className="mt-1 min-h-9 text-3xl font-black">
+                  {profile.name || <span className="inline-block h-7 w-40 animate-pulse rounded bg-[#111]/15" />}
+                </h2>
+                <p className="min-h-6">
+                  {loaded ? (
+                    profile.city || 'Finish onboarding to start matching'
+                  ) : (
+                    <span className="inline-block h-4 w-28 animate-pulse rounded bg-[#111]/15" />
+                  )}
+                </p>
               </div>
             </div>
             <button

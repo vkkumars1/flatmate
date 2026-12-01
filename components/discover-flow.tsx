@@ -33,6 +33,7 @@ import { getDiscover, getMatches, saveFilters, swipe, type DiscoverFilters } fro
 import { ApiError } from '@/lib/api'
 import { PaywallSheet } from '@/components/paywall-sheet'
 import { PurchaseCelebration } from '@/components/purchase-celebration'
+import { BoostSheet } from '@/components/boost-sheet'
 import type { PurchaseResult } from '@/lib/payments-api'
 import { getSocket } from '@/lib/socket'
 import { Avatar } from '@/components/avatar'
@@ -56,6 +57,9 @@ type DiscoverItem = {
   budgetMin: number
   budgetMax: number
   matchId?: string
+  // This person already liked (or boosted) me, so liking back is an instant match.
+  likedYou?: boolean
+  boostedYou?: boolean
 }
 // The three ways to swipe a card.
 type SwipeAction = 'like' | 'pass' | 'super'
@@ -559,6 +563,18 @@ function DeckCard({
         <div className="absolute right-4 top-4 grid h-14 w-14 place-items-center rounded-full border-2 border-[#111] bg-[#c8ff3d] font-display text-lg font-extrabold shadow-[3px_3px_0_#111]">
           {card.score}%
         </div>
+        {/* This person already liked or boosted you, so liking back is an instant match */}
+        {card.likedYou && (
+          <motion.div
+            initial={reduce ? false : { scale: 0, rotate: -20 }}
+            animate={{ scale: 1, rotate: -4 }}
+            transition={spring.bouncy}
+            className={`absolute left-4 top-4 flex items-center gap-1 rounded-full border-2 border-[#111] px-3 py-1.5 font-mono text-[10px] font-black uppercase shadow-[3px_3px_0_#111] ${card.boostedYou ? 'bg-[#f8d765]' : 'bg-[#ff4d2e] text-white'}`}
+          >
+            {card.boostedYou ? <Zap size={12} fill="currentColor" /> : <Heart size={12} fill="currentColor" />}
+            {card.boostedYou ? 'Boosted you' : 'Likes you'}
+          </motion.div>
+        )}
         <motion.div
           style={{ opacity: likeOpacity, scale: reduce ? 1 : likeScale, rotate: -12 }}
           className="absolute right-6 top-8 border-4 border-[#3c7a19] px-3 py-2 font-mono text-2xl font-bold text-[#3c7a19]"
@@ -693,6 +709,10 @@ export default function DiscoverFlow() {
   const [swipesLeft, setSwipesLeft] = useState<number | null>(null)
   // Unused Swipe Pack swipes. When there are some, the counter shows a plain total instead of "x/10".
   const [bonusSwipes, setBonusSwipes] = useState(0)
+  // Boosts left today (2 free per 24 hours plus bought ones), and the boost pack sheet.
+  const [boostsLeft, setBoostsLeft] = useState<number | null>(null)
+  const [boostSheet, setBoostSheet] = useState<{ resetsAt?: string } | null>(null)
+  const [boostResetsAt, setBoostResetsAt] = useState<string | undefined>()
   // The purchase to celebrate after a successful payment, or null.
   const [purchase, setPurchase] = useState<PurchaseResult | null>(null)
   const [dailyLimit, setDailyLimit] = useState(10)
@@ -718,6 +738,7 @@ export default function DiscoverFlow() {
     if (!result) return
     if ('swipesLeft' in result) setSwipesLeft(result.swipesLeft ?? null)
     if ('bonusSwipes' in result) setBonusSwipes(result.bonusSwipes ?? 0)
+    if ('boostsLeft' in result) setBoostsLeft(result.boostsLeft ?? null)
   }, [])
 
   const load = useCallback(async (next?: string) => {
@@ -734,6 +755,8 @@ export default function DiscoverFlow() {
     if ('bonusSwipes' in result) setBonusSwipes(result.bonusSwipes ?? 0)
     if ('dailyLimit' in result && result.dailyLimit) setDailyLimit(result.dailyLimit)
     if ('resetsAt' in result) setResetsAt(result.resetsAt ?? undefined)
+    if ('boostsLeft' in result) setBoostsLeft(result.boostsLeft ?? null)
+    if ('boostResetsAt' in result) setBoostResetsAt(result.boostResetsAt ?? undefined)
     setLoading(false)
   }, [])
 
@@ -833,7 +856,12 @@ export default function DiscoverFlow() {
   // velocity is the finger speed from a drag (0 for buttons and keys); it only changes how fast the card flies off.
   const sendSwipe = async (action: SwipeAction, velocity = 0) => {
     if (!active || pending.current.has(active.userId)) return
-    if (swipesLeft === 0) {
+    // Boosts have their own allowance. With none left, offer a boost pack instead.
+    if (action === 'super' && boostsLeft === 0) {
+      setBoostSheet({ resetsAt: boostResetsAt })
+      return
+    }
+    if (action !== 'super' && swipesLeft === 0) {
       setPaywall({ resetsAt })
       return
     }
@@ -847,6 +875,8 @@ export default function DiscoverFlow() {
       const result = await swipe(removed.userId, action)
       if ('swipesLeft' in result) setSwipesLeft(result.swipesLeft ?? null)
       if ('bonusSwipes' in result) setBonusSwipes(result.bonusSwipes ?? 0)
+      if ('boostsLeft' in result && typeof result.boostsLeft === 'number') setBoostsLeft(result.boostsLeft)
+      if (action === 'super' && !result.matched) setToast(`Boosted ${removed.name.split(' ')[0]}. They’ll see you first ⚡`)
       // Every 10th swipe brings a demo match with someone, even after a pass.
       if ('bonusMatch' in result && result.bonusMatch) showServerMatch(result.bonusMatch.matchId)
       playSwipeSound(action !== 'pass')
@@ -859,6 +889,11 @@ export default function DiscoverFlow() {
       setCards((current) => [removed, ...current])
       seen.current.delete(removed.userId)
       // The free daily limit is reached. Show the upgrade sheet instead of a vague error.
+      if (cause instanceof ApiError && cause.code === 'BOOST_LIMIT') {
+        setBoostsLeft(0)
+        setBoostSheet({ resetsAt: cause.details?.resetsAt ?? boostResetsAt })
+        return
+      }
       if (cause instanceof ApiError && cause.code === 'SWIPE_LIMIT') {
         setSwipesLeft(0)
         setPaywall({ resetsAt: cause.details?.resetsAt ?? resetsAt })
@@ -1030,14 +1065,29 @@ export default function DiscoverFlow() {
             <SwipeButton label="Pass" className="bg-white" buzz={8} onPress={() => void sendSwipe('pass')}>
               <X />
             </SwipeButton>
-            <SwipeButton
-              label="Super-like"
-              className="bg-[#f8d765]"
-              buzz={15}
-              onPress={() => void sendSwipe('super')}
-            >
-              <Zap />
-            </SwipeButton>
+            {/* Boost: 2 free a day. The badge shows how many are left. */}
+            <div className="relative">
+              <SwipeButton
+                label={`Boost${boostsLeft != null ? `, ${boostsLeft} left` : ''}`}
+                className="h-16 w-16 bg-[#f8d765]"
+                buzz={25}
+                onPress={() => void sendSwipe('super')}
+              >
+                <Zap fill="currentColor" />
+              </SwipeButton>
+              {boostsLeft != null && (
+                <motion.span
+                  key={boostsLeft}
+                  initial={reduce ? false : { scale: 1.6 }}
+                  animate={{ scale: 1 }}
+                  transition={spring.bouncy}
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full border-2 border-[#111] px-1 font-mono text-[10px] font-black ${boostsLeft === 0 ? 'bg-[#ff4d2e] text-white' : 'bg-white'}`}
+                >
+                  {boostsLeft}
+                </motion.span>
+              )}
+            </div>
             <SwipeButton
               label="Like"
               className="bg-[#c8ff3d]"
@@ -1077,7 +1127,7 @@ export default function DiscoverFlow() {
             <ol className="mt-5 space-y-4">
               {[
                 'We show the best fit first',
-                'Like, pass, or super-like',
+                'Like, pass, or boost (2 free a day)',
                 'Chat only after a mutual yes',
               ].map((text, i) => (
                 <li key={text} className="flex gap-3 text-sm font-semibold">
@@ -1126,6 +1176,19 @@ export default function DiscoverFlow() {
         onUpgraded={(result) => {
           setSwipesLeft(result.swipesLeft)
           setBonusSwipes(result.bonusSwipes)
+          setPurchase(result)
+        }}
+      />
+      {/* Boost packs, opened when the free daily boosts run out */}
+      <BoostSheet
+        open={!!boostSheet}
+        resetsAt={boostSheet?.resetsAt}
+        onClose={() => {
+          setBoostSheet(null)
+          void refreshQuota()
+        }}
+        onBought={(result) => {
+          setBoostsLeft(result.boostsLeft)
           setPurchase(result)
         }}
       />

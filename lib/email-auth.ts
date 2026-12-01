@@ -25,7 +25,29 @@ export type AuthResponse = {
   accessToken: string
   refreshToken?: string
   user: { id: string; name: string; role: string; plan: string }
+  // Sent by Continue with Google: the first name from the Google account.
+  firstName?: string
   isNewUser: boolean
+}
+
+/** The first name to greet someone with: Google's given name when we have it, else the first word of the name. */
+export function firstNameOf(result: Pick<AuthResponse, 'user' | 'firstName'>, fallback = 'friend'): string {
+  return (result.firstName || result.user.name || '').trim().split(/\s+/)[0] || fallback
+}
+
+/**
+ * Continue with Google: sends the ID token Google gave the browser to our API, which checks it with Google
+ * and signs the user in (creating the account the first time).
+ */
+export async function signInWithGoogle(credential: string) {
+  const result = await api<AuthResponse>('/auth/google', {
+    method: 'POST',
+    body: JSON.stringify({ credential }),
+  })
+  setAccessToken(result.accessToken)
+  setRefreshToken(result.refreshToken)
+  useAuthStore.getState().setSession(result.user as never)
+  return result
 }
 
 /**

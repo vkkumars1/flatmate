@@ -23,9 +23,9 @@ export const PLANS = [
     name: 'Swipe Pack',
     price: '₹199',
     period: 'one time',
-    headline: '+100 swipes',
+    headline: '+40 swipes',
     color: 'bg-[#bfe3ff]',
-    features: ['100 extra swipes that never expire', 'Used after your free 10', 'Verified badge'],
+    features: ['40 extra swipes that never expire', 'Used after your free 10', 'Verified badge'],
   },
   {
     id: 'BOOST' as const,
@@ -78,3 +78,13 @@ export async function buyPlan(
     }).catch(reject)
   })
 }
+
+/**
+ * Boost packs. You get 2 free boosts every 24 hours; these add more. A boost puts you at the top of the other
+ * person's deck and tells them live, and demo flatmates usually like back.
+ */
+export const BOOST_PACKS = [
+  { id: 'BOOSTS_2' as const, boosts: 2, price: '₹49', note: 'A quick nudge' },
+  { id: 'BOOSTS_4' as const, boosts: 4, price: '₹89', note: 'Most popular' },
+  { id: 'BOOSTS_8' as const, boosts: 8, price: '₹149', note: 'Best value' },
+]

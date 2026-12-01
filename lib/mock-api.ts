@@ -71,6 +71,9 @@ type DiscoverItem = {
   lifestyleChips: { label: string; same: boolean }[]
   budgetMin: number
   budgetMax: number
+  // This person already liked (or boosted) me, so a right swipe is an instant match.
+  likedYou?: boolean
+  boostedYou?: boolean
 }
 
 /**
@@ -131,6 +134,10 @@ export async function getDiscover(cursor?: string) {
     bonusSwipes?: number
     resetsAt?: string | null
     dailyLimit?: number
+    // Boosts left (2 free per 24 hours plus bought ones), when the next free one frees up, and the daily limit.
+    boostsLeft?: number
+    boostResetsAt?: string | null
+    boostDailyLimit?: number
   }>(`/discover${qs}`)
 }
 
@@ -162,6 +169,8 @@ export async function swipe(toUserId: string, action: 'like' | 'pass' | 'super')
     bonusMatch?: { matchId: string; userId: string } | null
     swipesLeft?: number | null
     bonusSwipes?: number
+    // Boosts left after this swipe (free plus bought).
+    boostsLeft?: number
   }>('/swipes', {
     method: 'POST',
     body: JSON.stringify({ toUserId, action: action.toUpperCase() }),
@@ -559,4 +568,24 @@ export async function blockUser(targetUserId: string) {
 export async function unblockUser(userId: string) {
   if (USE_MOCKS) return
   await api(`/blocks/${encodeURIComponent(userId)}`, { method: 'DELETE' })
+}
+
+/** What a live match request contains: who liked or boosted me. Sent over the socket as "like:received". */
+export type LikeRequest = {
+  fromUserId: string
+  name: string
+  gender: string | null
+  city: string | null
+  occupation: string | null
+  avatar: string | null
+  age: number | null
+  boosted: boolean
+}
+
+/** Accepts or declines a live match request. Accepting makes the match; it does not cost a swipe. */
+export async function respondToLike(fromUserId: string, accept: boolean) {
+  return api<{ matched: boolean; matchId: string | null }>('/swipes/respond', {
+    method: 'POST',
+    body: JSON.stringify({ fromUserId, accept }),
+  })
 }

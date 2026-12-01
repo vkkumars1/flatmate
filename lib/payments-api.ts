@@ -3,19 +3,26 @@
 
 import { api } from './api'
 
-export type Plan = 'VERIFIED' | 'BOOST'
+/**
+ * What can be bought: VERIFIED = Swipe Pack (+40 swipes), BOOST = Unlimited swipes for 30 days,
+ * BOOSTS_n = a pack of n boosts.
+ */
+export type Plan = 'VERIFIED' | 'BOOST' | 'BOOSTS_2' | 'BOOSTS_4' | 'BOOSTS_8'
 
-/** What the server returns after a purchase: the plan bought and the user's swipes right now. */
+/** What the server returns after a purchase: what was bought and the user's swipes and boosts right now. */
 export type PurchaseResult = {
   ok: boolean
   bought: Plan
-  plan: 'FREE' | Plan
+  plan: 'FREE' | 'VERIFIED' | 'BOOST'
   planExpiresAt: string | null
   // Swipes left now. null means unlimited.
   swipesLeft: number | null
   bonusSwipes: number
   // How many swipes this purchase added (Swipe Pack only).
   addedSwipes: number | null
+  // Boosts left now, and how many this purchase added (boost packs only).
+  boostsLeft: number
+  addedBoosts: number | null
 }
 
 export type CreateOrderResponse = {

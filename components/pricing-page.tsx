@@ -95,7 +95,7 @@ export function PricingPage() {
           <div className="grid grid-cols-4 text-sm">
             {[
               ['', 'Free', 'Swipe Pack', 'Unlimited'],
-              ['Swipes', '10 a day', '+100 swipes', 'Unlimited, 30 days'],
+              ['Swipes', '10 a day', '+40 swipes', 'Unlimited, 30 days'],
               ['Verified badge', 'No', 'Yes', 'Yes'],
               ['Top of discover stack', 'No', 'No', 'Yes'],
               ['Saved filters and live chat', 'Yes', 'Yes', 'Yes'],
