@@ -564,6 +564,14 @@ function Footer() {
         </p>
         <div className="mt-10 flex justify-between border-t-2 border-[#111] pt-4 font-mono text-[9px] uppercase">
           <span>© 2026 FlatFit</span>
+          <span className="flex gap-4">
+            <Link href="/privacy" className="hover:underline">
+              Privacy
+            </Link>
+            <Link href="/terms" className="hover:underline">
+              Terms
+            </Link>
+          </span>
           <span>Made for better Mondays</span>
         </div>
       </div>

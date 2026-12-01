@@ -15,7 +15,7 @@ import { playWelcomeSound } from '@/lib/sounds'
 import { wasAwayLong } from '@/lib/auth-api'
 
 // Pages anyone can open without signing in.
-const PUBLIC_PREFIXES = ['/', '/waking-up']
+const PUBLIC_PREFIXES = ['/', '/waking-up', '/privacy', '/terms']
 
 // Which tab of the auth card is active.
 type Mode = 'signin' | 'signup'
