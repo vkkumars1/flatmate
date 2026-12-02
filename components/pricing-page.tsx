@@ -130,6 +130,7 @@ export function PricingPage() {
           <div
             role="dialog"
             aria-modal="true"
+            data-scroll-lock
             className="fixed inset-0 z-50 grid place-items-center bg-[#111]/60 p-5"
           >
             <div className="w-full max-w-md border-2 border-[#111] bg-[#f4efe6] p-6 text-[#111] shadow-[7px_7px_0_#111]">

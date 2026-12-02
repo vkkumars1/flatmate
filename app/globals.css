@@ -41,3 +41,14 @@ body::before { content: ''; position: fixed; inset: 0; pointer-events: none; opa
 .wordmark { color: transparent; -webkit-text-stroke: 2px var(--ink); transition: color .35s ease; }
 .wordmark:hover { color: var(--tomato); -webkit-text-stroke-color: var(--tomato); }
 @media (prefers-reduced-motion: reduce) { .marquee { animation-play-state: paused; } html { scroll-behavior: auto; } }
+
+/* While any overlay marked data-scroll-lock is open, the page behind it stays still. */
+html:has([data-scroll-lock]),
+html:has([data-scroll-lock]) body { overflow: hidden; }
+
+/* Chat list: top and bottom edges fade to transparent, with a slim scrollbar. */
+.chat-scroll {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(17, 17, 17, 0.25) transparent;
+}

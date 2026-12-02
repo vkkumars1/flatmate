@@ -168,7 +168,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         <div className="absolute left-1/3 top-1/2 size-64 rounded-full bg-[#ff4d2e]/20 blur-3xl" />
       </div>
       {/* Auth card overlay */}
-      <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#111]/55 px-4 py-8 backdrop-blur-sm sm:px-6">
+      <div data-scroll-lock className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#111]/55 px-4 py-8 backdrop-blur-sm sm:px-6">
         <section
           aria-labelledby="auth-title"
           className="w-full max-w-md rounded-[1.75rem] border-2 border-[#111] bg-[#f4efe6] p-6 shadow-[8px_8px_0_#111] md:p-8"

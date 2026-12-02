@@ -21,7 +21,7 @@ import {
 import { ArrowLeft, Ban, Check, ChevronDown, Info, Send, ShieldCheck, Sparkles, Video, X } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   acceptAgreement,
   blockUser,
@@ -215,12 +215,24 @@ function ChatTab({ matchId, name }: { matchId: string; name: string }) {
     }
   }
 
+  // Keep the newest message in view: jump on first load, glide when a new one arrives.
+  const listRef = useRef<HTMLDivElement>(null)
+  const loadedOnce = useRef(false)
+  useEffect(() => {
+    const el = listRef.current
+    if (!el || !messages.length) return
+    el.scrollTo({ top: el.scrollHeight, behavior: loadedOnce.current ? 'smooth' : 'auto' })
+    loadedOnce.current = true
+  }, [messages.length])
+
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
       <div className="flex min-h-[560px] flex-col border-2 border-[#111] bg-white">
         {/* Message list */}
+        {/* Scrolls on its own; the top and bottom edges fade out so messages glide in and out of view */}
         <div
-          className="max-h-[65vh] min-h-[360px] flex-1 space-y-4 overflow-y-auto p-4 md:p-6"
+          ref={listRef}
+          className="chat-scroll h-[60dvh] min-h-[320px] space-y-4 overflow-y-auto overscroll-contain scroll-smooth p-4 md:h-[62vh] md:p-6"
           aria-live="polite"
         >
           {messages.map((message) => {

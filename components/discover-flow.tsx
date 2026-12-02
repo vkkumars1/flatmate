@@ -17,7 +17,6 @@ import {
 import {
   ArrowLeft,
   ArrowRight,
-  ChevronDown,
   ChevronUp,
   SlidersHorizontal,
   Sparkles,
@@ -344,6 +343,7 @@ function FilterDrawer({
     <>
       {/* Dark backdrop. Clicking it closes the drawer */}
       <motion.div
+        data-scroll-lock
         className="fixed inset-0 z-[64] bg-[#111]/40"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -375,7 +375,7 @@ function FilterDrawer({
         </div>
         {/* Filter groups: city, budget and deal-breaker */}
         {/* layoutScroll lets the sliding highlight measure itself correctly while this list is scrolled */}
-        <motion.div layoutScroll className="flex-1 space-y-7 overflow-y-auto px-6 pb-6">
+        <motion.div layoutScroll className="min-h-0 flex-1 space-y-7 overflow-y-auto overscroll-contain px-6 pb-6">
           <fieldset>
             <legend className="font-mono text-[10px] font-bold uppercase tracking-[.14em]">City</legend>
             <motion.div {...group} className="mt-3 grid grid-cols-2 gap-2">
@@ -1198,12 +1198,6 @@ export default function DiscoverFlow() {
               ))}
             </ol>
           </div>
-          <Link
-            href="/onboarding"
-            className="flex items-center justify-between border-2 border-[#111] bg-[#ff4d2e] px-5 py-4 font-mono text-[10px] font-bold uppercase text-white shadow-[5px_5px_0_#111] transition hover:translate-x-1 hover:translate-y-1 hover:shadow-none"
-          >
-            Tune your profile <ChevronDown size={16} />
-          </Link>
         </aside>
       </div>
       {/* Overlays: filter drawer and match popup */}

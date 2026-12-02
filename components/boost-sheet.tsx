@@ -69,6 +69,7 @@ export function BoostSheet({
       {open && (
         <motion.div
           key="boost-sheet"
+          data-scroll-lock
           className="fixed inset-0 z-[90] flex items-end justify-center bg-[#111]/60 backdrop-blur-sm sm:items-center sm:p-4"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}

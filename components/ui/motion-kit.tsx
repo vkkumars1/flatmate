@@ -114,6 +114,7 @@ export function ConfirmSheet({
         <>
           <motion.div
             key="scrim"
+            data-scroll-lock
             className="fixed inset-0 z-[85] bg-[#111]/55 backdrop-blur-[2px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}

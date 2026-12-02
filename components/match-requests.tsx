@@ -64,6 +64,7 @@ export function MatchRequests() {
       {current && (
         <motion.div
           key={current.fromUserId}
+          data-scroll-lock
           className="fixed inset-0 z-[96] grid place-items-center bg-[#111]/60 p-4 backdrop-blur-sm"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}

@@ -97,7 +97,7 @@ function AuthButton() {
   )
 }
 
-/** Desktop top bar with the logo, the Discover and Matches links, and the auth button. */
+/** Desktop top bar with the logo, the Discover, Matches and Profile links, and the auth button. */
 function Navbar() {
   const pathname = usePathname()
   const matchCount = useMatchCount()
@@ -109,7 +109,7 @@ function Navbar() {
       </Link>
       {/* Links are hidden on mobile, where the bottom tab bar takes over */}
       <nav className="hidden items-center gap-7 md:flex">
-        {tabs.slice(0, 2).map((tab) => (
+        {tabs.map((tab) => (
           <Link
             key={tab.href}
             href={tab.href}
@@ -176,9 +176,15 @@ function TabBar() {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const reduce = useReducedMotion()
   // Turn on Lenis smooth scrolling, unless the user prefers reduced motion.
+  // Inner scroll areas (chat, filter list) scroll themselves. While an overlay marked data-scroll-lock is open,
+  // Lenis steps aside and the page behind stays still (see globals.css).
   useEffect(() => {
     if (reduce) return
-    const lenis = new Lenis({ duration: 1.1 })
+    const lenis = new Lenis({
+      duration: 1.1,
+      allowNestedScroll: true,
+      prevent: () => !!document.querySelector('[data-scroll-lock]'),
+    })
     let frame = 0
     const raf = (time: number) => {
       lenis.raf(time)
