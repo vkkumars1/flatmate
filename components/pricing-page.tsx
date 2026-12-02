@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, X } from 'lucide-react'
 import { type Plan, type PurchaseResult } from '@/lib/payments-api'
+import { useLivePayments } from '@/lib/use-payment-mode'
 import { buyPlan, PLANS, TEST_PAYMENT } from '@/lib/checkout'
 import { PurchaseCelebration } from '@/components/purchase-celebration'
 
@@ -18,6 +19,8 @@ export function PricingPage() {
   const [modal, setModal] = useState<Plan | null>(null)
   const [purchase, setPurchase] = useState<PurchaseResult | null>(null)
   const [busy, setBusy] = useState(false)
+  // Real payers see a short Razorpay note; test accounts see the demo payment details.
+  const live = useLivePayments()
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
   const chosen = plans.find((plan) => plan.id === modal)
@@ -144,11 +147,17 @@ export function PricingPage() {
                 You&apos;ll open Razorpay checkout for {chosen?.price}. Your swipes are added as soon as the
                 payment succeeds.
               </p>
-              <p className="mt-3 text-xs text-[#111]/70">
-                Demo (test mode): UPI <span className="font-mono">{TEST_PAYMENT.upi}</span>, or Indian test
-                card <span className="font-mono">{TEST_PAYMENT.card}</span>, any future date, any CVV, OTP{' '}
-                <span className="font-mono">{TEST_PAYMENT.otp}</span>.
-              </p>
+              {live ? (
+                <p className="mt-3 text-xs text-[#111]/70">
+                  Secure payment by Razorpay. Pay with UPI, cards or netbanking.
+                </p>
+              ) : (
+                <p className="mt-3 text-xs text-[#111]/70">
+                  Demo (test mode): UPI <span className="font-mono">{TEST_PAYMENT.upi}</span>, or Indian test
+                  card <span className="font-mono">{TEST_PAYMENT.card}</span>, any future date, any CVV, OTP{' '}
+                  <span className="font-mono">{TEST_PAYMENT.otp}</span>.
+                </p>
+              )}
               {error && (
                 <p className="mt-3 border-2 border-[#111] bg-white p-2 font-mono text-xs text-[#ff4d2e]">
                   {error}

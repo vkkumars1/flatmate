@@ -18,5 +18,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     page('/pricing', 0.5),
     page('/privacy', 0.2),
     page('/terms', 0.2),
+    page('/refund', 0.2),
+    page('/shipping', 0.2),
+    page('/contact', 0.3),
   ]
 }

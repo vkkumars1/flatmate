@@ -30,6 +30,8 @@ export type CreateOrderResponse = {
   amount: number
   keyId: string
   mock?: boolean
+  // "test" (no real money) or "live". Chosen by the server for this account.
+  mode?: 'test' | 'live'
 }
 
 /** Asks the server to create a payment order for the chosen plan. */

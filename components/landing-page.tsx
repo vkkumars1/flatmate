@@ -562,9 +562,9 @@ function Footer() {
         <p className="wordmark mt-20 select-none text-center font-display text-[clamp(5rem,19vw,18rem)] font-extrabold uppercase leading-[.72] tracking-[-.12em]">
           FLATFIT
         </p>
-        <div className="mt-10 flex justify-between border-t-2 border-[#111] pt-4 font-mono text-[9px] uppercase">
+        <div className="mt-10 flex flex-wrap justify-between gap-x-6 gap-y-3 border-t-2 border-[#111] pt-4 font-mono text-[9px] uppercase">
           <span>© 2026 FlatFit</span>
-          <span className="flex gap-4">
+          <span className="flex flex-wrap gap-x-4 gap-y-2">
             <Link href="/flatmates" className="hover:underline">
               Cities
             </Link>
@@ -573,6 +573,15 @@ function Footer() {
             </Link>
             <Link href="/terms" className="hover:underline">
               Terms
+            </Link>
+            <Link href="/refund" className="hover:underline">
+              Refunds
+            </Link>
+            <Link href="/shipping" className="hover:underline">
+              Shipping
+            </Link>
+            <Link href="/contact" className="hover:underline">
+              Contact
             </Link>
           </span>
           <span>Made for better Mondays</span>

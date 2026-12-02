@@ -8,6 +8,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Check, X, Zap } from 'lucide-react'
 import { buyPlan, BOOST_PACKS, TEST_PAYMENT } from '@/lib/checkout'
 import type { PurchaseResult } from '@/lib/payments-api'
+import { useLivePayments } from '@/lib/use-payment-mode'
 import { useAuthStore } from '@/store/auth'
 import { playPaywallSound } from '@/lib/sounds'
 import { spring } from '@/lib/motion'
@@ -26,6 +27,8 @@ export function BoostSheet({
 }) {
   const [selected, setSelected] = useState<(typeof BOOST_PACKS)[number]['id']>('BOOSTS_4')
   const [busy, setBusy] = useState(false)
+  // Real payers see a short Razorpay note; test accounts see the demo payment details.
+  const live = useLivePayments()
   const [error, setError] = useState('')
   const user = useAuthStore((s) => s.user)
 
@@ -156,7 +159,9 @@ export function BoostSheet({
               </p>
             )}
             <p className="mt-3 text-center font-mono text-[9px] uppercase leading-relaxed tracking-wider text-[#111]/50">
-              Test mode · UPI {TEST_PAYMENT.upi} · card {TEST_PAYMENT.card}
+              {live
+                ? 'Secure payment by Razorpay · UPI, cards, netbanking'
+                : `Test mode · UPI ${TEST_PAYMENT.upi} · card ${TEST_PAYMENT.card}`}
             </p>
           </motion.section>
         </motion.div>

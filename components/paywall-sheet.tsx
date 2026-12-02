@@ -9,6 +9,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Check, Flame, Heart, Sparkles, X } from 'lucide-react'
 import { buyPlan, PLANS, TEST_PAYMENT } from '@/lib/checkout'
 import type { PurchaseResult } from '@/lib/payments-api'
+import { useLivePayments } from '@/lib/use-payment-mode'
 import { useAuthStore } from '@/store/auth'
 import { playPaywallSound } from '@/lib/sounds'
 
@@ -29,6 +30,8 @@ export function PaywallSheet({
 }) {
   const [selected, setSelected] = useState<'VERIFIED' | 'BOOST'>('VERIFIED')
   const [busy, setBusy] = useState(false)
+  // Real payers see a short Razorpay note; test accounts see the demo payment details.
+  const live = useLivePayments()
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
   const user = useAuthStore((state) => state.user)
@@ -214,16 +217,22 @@ export function PaywallSheet({
               })}
             </div>
 
-            {/* Demo payment details for test mode, so the checkout can be shown live without real money */}
-            <div className="mt-4 rounded-2xl border-2 border-dashed border-[#111]/30 bg-white/60 px-4 py-3 text-xs leading-relaxed text-[#111]/70">
-              <b className="font-mono text-[10px] uppercase tracking-wider text-[#111]">
-                Demo payment (test mode)
-              </b>
-              <br />
-              Easiest: UPI <span className="font-mono text-[#111]">{TEST_PAYMENT.upi}</span>. Or Indian test
-              card <span className="font-mono text-[#111]">{TEST_PAYMENT.card}</span>, any future date, any
-              CVV, OTP <span className="font-mono text-[#111]">{TEST_PAYMENT.otp}</span>.
-            </div>
+            {/* Test accounts see the demo payment details; real payers see a short note instead */}
+            {live ? (
+              <p className="mt-4 text-center text-xs text-[#111]/60">
+                Secure payment by Razorpay. Pay with UPI, cards or netbanking.
+              </p>
+            ) : (
+              <div className="mt-4 rounded-2xl border-2 border-dashed border-[#111]/30 bg-white/60 px-4 py-3 text-xs leading-relaxed text-[#111]/70">
+                <b className="font-mono text-[10px] uppercase tracking-wider text-[#111]">
+                  Demo payment (test mode)
+                </b>
+                <br />
+                Easiest: UPI <span className="font-mono text-[#111]">{TEST_PAYMENT.upi}</span>. Or Indian test
+                card <span className="font-mono text-[#111]">{TEST_PAYMENT.card}</span>, any future date, any
+                CVV, OTP <span className="font-mono text-[#111]">{TEST_PAYMENT.otp}</span>.
+              </div>
+            )}
 
             {/* Checkout error or a gentle note, then the main buy button and a dismiss link */}
             {note && <p className="mt-3 text-center text-sm text-[#111]/70">{note}</p>}
