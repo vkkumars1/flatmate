@@ -77,7 +77,17 @@ export async function wipeBrowserSession() {
   } catch {
     // Storage can be blocked (for example in some private modes). Nothing to clear then.
   }
-  // Expire every cookie we can see, on this path and on the site root.
+  clearReadableCookies()
+  try {
+    if ('caches' in window) for (const key of await caches.keys()) await caches.delete(key)
+  } catch {
+    // Cache Storage is optional. Ignore if the browser does not allow it.
+  }
+}
+
+/** Expires every cookie JavaScript can see, on this path and on the site root. */
+function clearReadableCookies() {
+  if (typeof document === 'undefined') return
   for (const part of document.cookie.split(';')) {
     const name = part.split('=')[0]?.trim()
     if (!name) continue
@@ -85,11 +95,6 @@ export async function wipeBrowserSession() {
       document.cookie = `${name}=; Max-Age=0; path=${path}`
       document.cookie = `${name}=; Max-Age=0; path=${path}; domain=${window.location.hostname}`
     }
-  }
-  try {
-    if ('caches' in window) for (const key of await caches.keys()) await caches.delete(key)
-  } catch {
-    // Cache Storage is optional. Ignore if the browser does not allow it.
   }
 }
 
@@ -133,6 +138,9 @@ export async function hydrateSession() {
   // Nothing saved means a brand new visitor (or someone who logged out): no need to ask the server.
   if (!getRefreshToken()) {
     useAuthStore.getState().clearSession()
+    // Google's sign in script can write its "g_state" cookie again while the page is closing during logout,
+    // after our wipe. Clearing once more on the next load makes sure a logged out browser starts clean.
+    clearReadableCookies()
     return null
   }
 

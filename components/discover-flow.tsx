@@ -37,6 +37,7 @@ import { PurchaseCelebration } from '@/components/purchase-celebration'
 import { BoostSheet } from '@/components/boost-sheet'
 import type { PurchaseResult } from '@/lib/payments-api'
 import { getSocket } from '@/lib/socket'
+import { Skeleton } from '@/components/ui/foundation'
 import { Avatar } from '@/components/avatar'
 import { playMatchSound, playSwipeSound } from '@/lib/sounds'
 import { haptic, rise, spring, stagger } from '@/lib/motion'
@@ -725,6 +726,9 @@ export default function DiscoverFlow() {
   const [match, setMatch] = useState<DiscoverItem | null>(null)
   const [toast, setToast] = useState('')
   const [loading, setLoading] = useState(true)
+  // True when the first page could not be loaded. loadAttempt goes up by one to try again.
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [filters, setFilters] = useState<DiscoverFilters>({})
   const [myCity, setMyCity] = useState<string | undefined>()
   // My city and gender as refs, so the realtime handler can check them without re-subscribing.
@@ -800,8 +804,27 @@ export default function DiscoverFlow() {
       setMyCity(snap.myCity)
       setLoading(false)
     }
-    void load()
-  }, [load, userId])
+    // The free server can be slow to wake up, so try three times before showing "could not load".
+    let alive = true
+    setLoadFailed(false)
+    void (async () => {
+      for (let attempt = 1; attempt <= 3 && alive; attempt++) {
+        try {
+          await load()
+          return
+        } catch {
+          if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 1500 * attempt))
+        }
+      }
+      if (!alive) return
+      // Keep showing a saved deck if there is one; otherwise offer a retry.
+      if (!snap?.cards.length) setLoadFailed(true)
+      setLoading(false)
+    })()
+    return () => {
+      alive = false
+    }
+  }, [load, userId, loadAttempt])
   // Keep the snapshot up to date (only the first 20 cards, to stay small).
   useEffect(() => {
     if (!userId || loading) return
@@ -1058,12 +1081,45 @@ export default function DiscoverFlow() {
           <div className="relative mx-auto min-h-[clamp(340px,calc(100dvh-420px),560px)] max-w-[560px]">
             {/* Loading state */}
             {loading && (
-              <div className="grid h-[clamp(340px,calc(100dvh-420px),560px)] place-items-center border-2 border-[#111] bg-white font-mono text-xs uppercase tracking-[.16em]">
-                Finding your people...
+              // A grey card in the shape of a real profile card
+              <div
+                role="status"
+                aria-busy="true"
+                className="flex h-[clamp(340px,calc(100dvh-420px),560px)] flex-col border-2 border-[#111] bg-white p-4"
+              >
+                <Skeleton className="h-[46%] min-h-36 w-full" />
+                <Skeleton className="mt-5 h-8 w-2/3 rounded" />
+                <Skeleton className="mt-3 h-4 w-1/3 rounded" />
+                <Skeleton className="mt-4 h-4 w-full rounded" />
+                <Skeleton className="mt-2 h-4 w-4/5 rounded" />
+                <p className="mt-auto text-center font-mono text-[10px] font-bold uppercase tracking-[.16em] text-[#111]/55">
+                  Finding your people...
+                </p>
+              </div>
+            )}
+            {/* The deck could not be loaded: say so and offer a retry */}
+            {!loading && loadFailed && !active && (
+              <div className="grid h-[clamp(340px,calc(100dvh-420px),560px)] place-items-center border-2 border-[#111] bg-white p-8 text-center shadow-[8px_8px_0_#111]">
+                <div>
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#ff4d2e]">
+                    Connection trouble
+                  </p>
+                  <h2 className="mt-3 font-display text-4xl font-extrabold tracking-[-.06em]">Could not load flatmates</h2>
+                  <p className="mt-3 text-sm text-[#111]/65">Check your connection and try again.</p>
+                  <button
+                    onClick={() => {
+                      setLoading(true)
+                      setLoadAttempt((n) => n + 1)
+                    }}
+                    className="mt-6 border-2 border-[#111] bg-[#c8ff3d] px-5 py-3 font-mono text-[10px] font-bold uppercase shadow-[3px_3px_0_#111]"
+                  >
+                    Try again
+                  </button>
+                </div>
               </div>
             )}
             {/* Empty state when there is nobody left to show */}
-            {!loading && !active && (
+            {!loading && !loadFailed && !active && (
               <div className="grid h-[clamp(340px,calc(100dvh-420px),560px)] place-items-center border-2 border-[#111] bg-[#c8ff3d] p-8 text-center shadow-[8px_8px_0_#111]">
                 {/* The icon bobs gently, and the text rises in one line at a time */}
                 <motion.div variants={stagger(0.09, 0.1)} initial={reduce ? false : 'hidden'} animate="show">

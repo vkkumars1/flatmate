@@ -35,6 +35,7 @@ import {
 } from '@/lib/mock-api'
 import { getSocket } from '@/lib/socket'
 import { useAuthStore } from '@/store/auth'
+import { Skeleton } from '@/components/ui/foundation'
 import { chatSchema } from '@/lib/schemas'
 
 // A match as returned by the matches API.
@@ -127,6 +128,8 @@ function ChatTab({ matchId, name }: { matchId: string; name: string }) {
   const [read, setRead] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
+  // True until the first batch of messages has arrived (or failed), so placeholders can show.
+  const [loadingChat, setLoadingChat] = useState(true)
   // Ids of the messages that came with the first load. These show up at once instead of animating.
   const [historyIds, setHistoryIds] = useState<Set<string>>(() => new Set())
   // Goes up by one on every send, which replays the paper plane "fly" on the send button.
@@ -180,6 +183,9 @@ function ChatTab({ matchId, name }: { matchId: string; name: string }) {
       .catch(() => {
         if (active) setError('Could not load this conversation.')
       })
+      .finally(() => {
+        if (active) setLoadingChat(false)
+      })
     socket.on('message', onMessage)
     socket.on('typing', onTyping)
     socket.on('read', onRead)
@@ -216,14 +222,18 @@ function ChatTab({ matchId, name }: { matchId: string; name: string }) {
   }
 
   // Keep the newest message in view: jump on first load, glide when a new one arrives.
+  // If I scrolled up to read older messages, a new message from the other person does not pull me back down.
   const listRef = useRef<HTMLDivElement>(null)
   const loadedOnce = useRef(false)
+  const nearBottom = useRef(true)
+  const lastSenderId = messages[messages.length - 1]?.senderId
   useEffect(() => {
     const el = listRef.current
     if (!el || !messages.length) return
+    if (loadedOnce.current && !nearBottom.current && lastSenderId !== currentUserId) return
     el.scrollTo({ top: el.scrollHeight, behavior: loadedOnce.current ? 'smooth' : 'auto' })
     loadedOnce.current = true
-  }, [messages.length])
+  }, [messages.length, lastSenderId, currentUserId])
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
@@ -232,9 +242,21 @@ function ChatTab({ matchId, name }: { matchId: string; name: string }) {
         {/* Scrolls on its own; the top and bottom edges fade out so messages glide in and out of view */}
         <div
           ref={listRef}
+          onScroll={(event) => {
+            const el = event.currentTarget
+            nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120
+          }}
           className="chat-scroll h-[60dvh] min-h-[320px] space-y-4 overflow-y-auto overscroll-contain scroll-smooth p-4 md:h-[62vh] md:p-6"
           aria-live="polite"
+          aria-busy={loadingChat}
         >
+          {/* While the history loads: grey bubbles on both sides, like a real chat */}
+          {loadingChat &&
+            ['w-48', 'w-64', 'w-40', 'w-56'].map((width, i) => (
+              <div key={i} className={`flex ${i % 2 ? 'justify-end' : 'justify-start'}`}>
+                <Skeleton className={`h-11 max-w-[80%] rounded-2xl ${width}`} />
+              </div>
+            ))}
           {messages.map((message) => {
             const mine = message.senderId === currentUserId
             return (
@@ -423,15 +445,46 @@ function MeetupCard() {
  */
 function CompatibilityTab({ matchId }: { matchId: string }) {
   const [data, setData] = useState<any>(null)
+  // True when the data could not be loaded. attempt goes up by one to try again.
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const reduce = useReducedMotion()
   // Load the compatibility data for this match.
   useEffect(() => {
-    getCompatibility(matchId).then(setData)
-  }, [matchId])
+    setFailed(false)
+    getCompatibility(matchId)
+      .then(setData)
+      .catch(() => setFailed(true))
+  }, [matchId, attempt])
+  if (failed && !data)
+    return (
+      <div className="border-2 border-[#111] bg-white p-10 text-center">
+        <p className="font-display text-2xl">Could not load compatibility.</p>
+        <button
+          type="button"
+          onClick={() => setAttempt((n) => n + 1)}
+          className="mt-5 border-2 border-[#111] bg-[#c8ff3d] px-5 py-3 font-mono text-[10px] font-bold uppercase shadow-[3px_3px_0_#111]"
+        >
+          Try again
+        </button>
+      </div>
+    )
   if (!data)
     return (
-      <div className="border-2 border-[#111] bg-white p-12 text-center font-mono text-xs uppercase">
-        Loading compatibility...
+      <div className="border-2 border-[#111] bg-white p-6 md:p-8" role="status" aria-busy="true">
+        <span className="sr-only">Loading compatibility</span>
+        <div className="flex items-center gap-6">
+          <Skeleton className="size-28 shrink-0 rounded-full" />
+          <div className="flex-1 space-y-3">
+            <Skeleton className="h-6 w-48 max-w-full rounded" />
+            <Skeleton className="h-4 w-64 max-w-full rounded" />
+          </div>
+        </div>
+        <div className="mt-8 space-y-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-5 w-full rounded" />
+          ))}
+        </div>
       </div>
     )
   // The breakdown can come as a list or as an object of label to score. Turn both into a list.
@@ -544,6 +597,8 @@ function AgreementTab({
   const me = useAuthStore((state) => state.user)
   const currentUserId = me?.id
   const [saveError, setSaveError] = useState('')
+  // True until the saved agreement has loaded, so the rules do not flash as "not agreed" first.
+  const [loadingRules, setLoadingRules] = useState(true)
   const reduce = useReducedMotion()
   // The backend stores the two people as A and B, sorted by user id. Work out which one we are.
   const isA = Boolean(currentUserId && currentUserId < otherUserId)
@@ -551,10 +606,13 @@ function AgreementTab({
   const otherAccepted = Boolean(agreement && (isA ? agreement.acceptedByB : agreement.acceptedByA))
   // Load the saved agreement and its rules.
   useEffect(() => {
-    getAgreement(matchId).then((value) => {
-      setAgreement(value)
-      setSelected(Array.isArray(value?.rules) ? value.rules : [])
-    })
+    getAgreement(matchId)
+      .then((value) => {
+        setAgreement(value)
+        setSelected(Array.isArray(value?.rules) ? value.rules : [])
+      })
+      .catch(() => {})
+      .finally(() => setLoadingRules(false))
   }, [matchId])
   // When the other person accepts on their phone, update live.
   // If that completes the agreement, show the celebration.
@@ -594,6 +652,18 @@ function AgreementTab({
       setSaveError(cause instanceof Error ? cause.message : 'Could not save the agreement.')
     }
   }
+  if (loadingRules)
+    return (
+      <div className="border-2 border-[#111] bg-white p-5 md:p-8" role="status" aria-busy="true">
+        <span className="sr-only">Loading house rules</span>
+        <Skeleton className="h-10 w-56 max-w-full rounded" />
+        <div className="mt-8 space-y-2">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-12 w-full rounded" />
+          ))}
+        </div>
+      </div>
+    )
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_300px]">
       <div className="border-2 border-[#111] bg-white p-5 md:p-8">
@@ -714,6 +784,9 @@ function AgreementTab({
 export function MatchDetail({ matchId }: { matchId: string }) {
   const [match, setMatch] = useState<Match | null>(null)
   const [loading, setLoading] = useState(true)
+  // True when the match list could not be loaded at all. loadAttempt goes up by one to try again.
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [tab, setTab] = useState<(typeof tabs)[number]>('Chat')
   // Which way the tab content slides: 1 when moving right, -1 when moving left.
   const [tabDirection, setTabDirection] = useState(1)
@@ -748,23 +821,29 @@ export function MatchDetail({ matchId }: { matchId: string }) {
       setBlocking(false)
     }
   }
-  // Find this match in the user's match list.
+  // Find this match in the user's match list. A slow network or a server that is still waking up is not the
+  // same as "this match does not exist", so we try three times and then offer a retry instead of a 404.
   useEffect(() => {
     let active = true
-    void getMatches()
-      .then((items) => {
-        if (active) setMatch((items as Match[]).find((item) => item.matchId === matchId) ?? null)
-      })
-      .catch(() => {
-        if (active) setMatch(null)
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
+    setLoading(true)
+    setLoadFailed(false)
+    void (async () => {
+      for (let attempt = 1; attempt <= 3 && active; attempt++) {
+        try {
+          const items = (await getMatches()) as Match[]
+          if (active) setMatch(items.find((item) => item.matchId === matchId) ?? null)
+          break
+        } catch {
+          if (attempt === 3 && active) setLoadFailed(true)
+          else await new Promise((resolve) => setTimeout(resolve, 1500 * attempt))
+        }
+      }
+      if (active) setLoading(false)
+    })()
     return () => {
       active = false
     }
-  }, [matchId])
+  }, [matchId, loadAttempt])
   // Shown after a block closed the conversation. This early return comes after every hook on purpose,
   // because React needs the same hooks to run in the same order on every render.
   // The card swings shut from the top like a door closing, then settles.
@@ -792,11 +871,41 @@ export function MatchDetail({ matchId }: { matchId: string }) {
   // Loading state.
   if (loading)
     return (
-      <main
-        className="mx-auto grid min-h-[60vh] max-w-3xl place-items-center px-5 text-center font-mono text-xs uppercase tracking-[.16em] text-[#111]/60"
-        role="status"
-      >
-        Opening your conversation…
+      // Placeholders in the shape of the real page: header, tabs and the chat box
+      <main className="mx-auto min-h-screen max-w-6xl px-5 pb-8 pt-8 md:px-8 md:pt-12" role="status" aria-busy="true">
+        <span className="sr-only">Opening your conversation</span>
+        <Skeleton className="h-4 w-28 rounded" />
+        <div className="mt-8 flex items-center gap-4 border-b-2 border-[#111]/15 pb-6">
+          <Skeleton className="size-20 shrink-0 rounded-2xl" />
+          <div className="flex-1 space-y-3">
+            <Skeleton className="h-3 w-32 rounded" />
+            <Skeleton className="h-10 w-64 max-w-full rounded" />
+          </div>
+        </div>
+        <div className="mt-6 flex gap-2">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-10 w-28 rounded" />
+          ))}
+        </div>
+        <Skeleton className="mt-8 h-[50dvh] w-full rounded" />
+      </main>
+    )
+  // The list could not be loaded (network trouble or the server waking up): offer a retry, not a 404.
+  if (loadFailed)
+    return (
+      <main className="mx-auto min-h-screen max-w-3xl px-5 py-24 text-center">
+        <div className="mx-auto max-w-md border-2 border-[#111] bg-white p-10 shadow-[8px_8px_0_#111]">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#ff4d2e]">Connection trouble</p>
+          <h1 className="mt-4 font-display text-4xl leading-none">Could not open this chat.</h1>
+          <p className="mt-3 text-sm text-[#111]/65">Your match is safe. Check your connection and try again.</p>
+          <button
+            type="button"
+            onClick={() => setLoadAttempt((n) => n + 1)}
+            className="mt-7 inline-flex border-2 border-[#111] bg-[#c8ff3d] px-5 py-3 font-mono text-[10px] font-bold uppercase shadow-[3px_3px_0_#111]"
+          >
+            Try again
+          </button>
+        </div>
       </main>
     )
   // The match was not found, for example because it was removed.

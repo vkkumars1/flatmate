@@ -18,6 +18,7 @@ import useSWR from 'swr'
 import { getMatches } from '@/lib/mock-api'
 import { getSocket } from '@/lib/socket'
 import { rise, spring, stagger } from '@/lib/motion'
+import { Skeleton } from '@/components/ui/foundation'
 
 // One match as the API returns it.
 type Match = {
@@ -98,7 +99,7 @@ export function MatchesList() {
   const [realtime, setRealtime] = useState(false)
   const reduce = useReducedMotion()
   // Load matches and poll every 15 seconds in case the socket misses something.
-  const { data, mutate } = useSWR<Match[]>(['matches'], () => getMatches() as Promise<Match[]>, {
+  const { data, mutate, isLoading, error } = useSWR<Match[]>(['matches'], () => getMatches() as Promise<Match[]>, {
     refreshInterval: 15000,
     revalidateOnFocus: true,
   })
@@ -178,7 +179,38 @@ export function MatchesList() {
         </div>
       </header>
 
-      {matches.length > 0 ? (
+      {isLoading && !data ? (
+        // First load: grey placeholder rows in the shape of real match rows
+        <div className="mt-8 grid gap-3" role="status" aria-busy="true">
+          <span className="sr-only">Loading your matches</span>
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="flex items-center gap-4 rounded-2xl border-2 border-[#111]/15 bg-white p-4 md:gap-6 md:p-5"
+            >
+              <Skeleton className="size-14 shrink-0 rounded-full" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className="h-4 w-40 max-w-full rounded" />
+                <Skeleton className="h-3 w-56 max-w-full rounded" />
+              </div>
+              <Skeleton className="size-14 shrink-0 rounded-full" />
+            </div>
+          ))}
+        </div>
+      ) : error && !data ? (
+        // The list could not be loaded. This is not the same as having no matches.
+        <section className="mt-8 rounded-3xl border-2 border-[#111] bg-white px-6 py-12 text-center">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#ff4d2e]">Connection trouble</p>
+          <h2 className="mt-3 font-display text-3xl">Could not load your matches.</h2>
+          <button
+            type="button"
+            onClick={() => void mutate()}
+            className="mt-6 border-2 border-[#111] bg-[#c8ff3d] px-5 py-3 font-mono text-[10px] font-bold uppercase shadow-[3px_3px_0_#111]"
+          >
+            Try again
+          </button>
+        </section>
+      ) : matches.length > 0 ? (
         // Rows rise in one after another. Tapping a row presses it down a little.
         <motion.div className="mt-8 grid gap-3" variants={stagger(0.06)} initial="hidden" animate="show">
           <AnimatePresence>
