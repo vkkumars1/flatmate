@@ -7,6 +7,11 @@ import { AppShell } from '@/components/app-shell'
 import { AuthBoot } from '@/components/auth-boot'
 import { SITE_URL } from '@/lib/site'
 
+// The Search Console code. If the whole <meta ... content="CODE" /> tag was pasted into the setting,
+// we take just the code out of it.
+const RAW_GOOGLE = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ?? ''
+const GOOGLE_CODE = (RAW_GOOGLE.match(/content="([^"]+)"/)?.[1] ?? RAW_GOOGLE).trim() || undefined
+
 const TITLE = 'FlatFit | Find Flatmates and Roommates in India'
 const DESCRIPTION =
   'Find a compatible flatmate in Gurugram, Bangalore, Pune, Delhi, Mumbai and 10 more cities. Swipe, match on sleep, cleanliness, food and budget, then chat in real time. Free to start.'
@@ -21,7 +26,7 @@ export const metadata: Metadata = {
   openGraph: { type: 'website', siteName: 'FlatFit', title: TITLE, description: DESCRIPTION, url: '/', locale: 'en_IN' },
   twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION },
   // Google Search Console checks this tag to confirm who owns the site.
-  verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION },
+  verification: { google: GOOGLE_CODE },
   generator: 'FlatFit',
 }
 
