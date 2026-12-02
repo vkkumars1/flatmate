@@ -85,7 +85,17 @@ export function TiltCard({ children, className = '' }: { children: ReactNode; cl
   )
 }
 
-/** Pulsing grey block shown while content is loading. */
+/** Grey placeholder shown while content is loading. A soft band of light sweeps across it. */
 export function Skeleton({ className = '' }: { className?: string }) {
-  return <div aria-hidden="true" className={`animate-pulse bg-[#111]/10 ${className}`} />
+  return <div aria-hidden="true" className={`skeleton-shimmer animate-pulse bg-[#111]/10 ${className}`} />
+}
+
+/** Small spinning ring for buttons that are waiting on the server. It takes the button's text color. */
+export function Spinner({ className = 'size-4' }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-block shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent ${className}`}
+    />
+  )
 }

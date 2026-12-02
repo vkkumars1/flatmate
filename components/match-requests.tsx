@@ -94,12 +94,12 @@ export function MatchRequests() {
         <motion.div
           key="requests"
           data-scroll-lock
-          className="fixed inset-0 z-[96] grid place-items-center bg-[#111]/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[96] flex overflow-y-auto overflow-x-hidden overscroll-contain bg-[#111]/60 p-4 pb-10 backdrop-blur-sm"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
         >
-          <div className="relative w-full max-w-sm">
+          <div className="relative m-auto w-full max-w-sm">
             {/* The next cards peek out behind the top one, so you can see more are waiting */}
             {queue.slice(1, 3).map((r, i) => (
               <div

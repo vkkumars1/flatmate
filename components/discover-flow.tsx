@@ -37,7 +37,7 @@ import { PurchaseCelebration } from '@/components/purchase-celebration'
 import { BoostSheet } from '@/components/boost-sheet'
 import type { PurchaseResult } from '@/lib/payments-api'
 import { getSocket } from '@/lib/socket'
-import { Skeleton } from '@/components/ui/foundation'
+import { Skeleton, Spinner } from '@/components/ui/foundation'
 import { Avatar } from '@/components/avatar'
 import { playMatchSound, playSwipeSound } from '@/lib/sounds'
 import { haptic, rise, spring, stagger } from '@/lib/motion'
@@ -113,7 +113,7 @@ function MatchOverlay({ match, onClose }: { match: DiscoverItem; onClose: () => 
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.25 }}
-      className="fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-[#ff4d2e] p-5"
+      className="fixed inset-0 z-[70] flex overflow-y-auto overflow-x-hidden overscroll-contain bg-[#ff4d2e] p-5"
     >
       {/* Hearts slowly floating up behind the card */}
       {!reduce &&
@@ -121,7 +121,7 @@ function MatchOverlay({ match, onClose }: { match: DiscoverItem; onClose: () => 
           <motion.span
             key={heart.left}
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-0 text-white/50"
+            className="pointer-events-none fixed bottom-0 text-white/50"
             style={{ left: heart.left, fontSize: heart.size }}
             initial={{ y: 60, opacity: 0 }}
             animate={{ y: '-110vh', opacity: [0, 0.9, 0.9, 0] }}
@@ -134,7 +134,7 @@ function MatchOverlay({ match, onClose }: { match: DiscoverItem; onClose: () => 
         initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.85, y: 40 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={reduce ? { duration: 0.2 } : spring.bouncy}
-        className="relative w-full max-w-xl overflow-hidden border-2 border-[#111] bg-[#f4efe6] p-7 text-center shadow-[10px_10px_0_#111] md:p-12"
+        className="relative m-auto w-full max-w-xl overflow-hidden border-2 border-[#111] bg-[#f4efe6] p-7 text-center shadow-[10px_10px_0_#111] md:p-12"
       >
         {/* Dotted background pattern */}
         <div
@@ -356,7 +356,7 @@ function FilterDrawer({
         animate={{ x: 0 }}
         exit={{ x: '100%' }}
         transition={{ type: 'spring', stiffness: 330, damping: 30 }}
-        className="fixed inset-y-0 right-0 z-[65] flex w-full max-w-sm flex-col border-l-2 border-[#111] bg-[#f4efe6] shadow-[-8px_0_0_#111]"
+        className="fixed right-0 top-0 z-[65] flex h-[100dvh] w-full max-w-sm flex-col border-l-2 border-[#111] bg-[#f4efe6] shadow-[-8px_0_0_#111]"
       >
         {/* Title and close button */}
         <div className="flex items-center justify-between p-6 pb-4">
@@ -376,7 +376,7 @@ function FilterDrawer({
         </div>
         {/* Filter groups: city, budget and deal-breaker */}
         {/* layoutScroll lets the sliding highlight measure itself correctly while this list is scrolled */}
-        <motion.div layoutScroll className="min-h-0 flex-1 space-y-7 overflow-y-auto overscroll-contain px-6 pb-6">
+        <motion.div layoutScroll className="sheet-scroll min-h-0 flex-1 space-y-7 overflow-y-auto overscroll-contain px-6 pb-6">
           <fieldset>
             <legend className="font-mono text-[10px] font-bold uppercase tracking-[.14em]">City</legend>
             <motion.div {...group} className="mt-3 grid grid-cols-2 gap-2">
@@ -426,8 +426,9 @@ function FilterDrawer({
             type="button"
             onClick={() => void apply()}
             disabled={saving}
-            className="w-full rounded-full border-2 border-[#111] bg-[#ff4d2e] px-5 py-4 font-mono text-[11px] font-bold uppercase text-white shadow-[4px_4px_0_#111] disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-[#111] bg-[#ff4d2e] px-5 py-4 font-mono text-[11px] font-bold uppercase text-white shadow-[4px_4px_0_#111] disabled:opacity-60"
           >
+            {saving && <Spinner className="size-3.5" />}
             {saving ? 'Saving…' : 'Apply filters'}
           </button>
         </div>
@@ -502,6 +503,8 @@ function DeckCard({
         rotate,
         rotateY: reduce ? 0 : rotateY,
         transformPerspective: 900,
+        // Sideways drags swipe the card; up and down finger moves still scroll the page on phones.
+        touchAction: 'pan-y',
       }}
       // New cards slide in from behind the stack.
       initial={reduce ? { opacity: 0 } : { opacity: 0, y: (depth + 1) * 14, scale: 0.85 }}
@@ -519,6 +522,7 @@ function DeckCard({
       variants={{ exit: (current: Fling) => throwOff(current, reduce) }}
       exit="exit"
       drag={isTop ? 'x' : false}
+      dragDirectionLock
       dragConstraints={{ left: 0, right: 0 }}
       dragElastic={0.95}
       onDragEnd={(_, info) => {

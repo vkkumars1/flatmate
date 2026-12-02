@@ -76,7 +76,7 @@ export function FlatmateCelebration({
           aria-modal="true"
           aria-labelledby="celebrate-title"
           data-scroll-lock
-          className="fixed inset-0 z-[90] grid place-items-center overflow-hidden bg-[#111]/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[90] flex overflow-y-auto overflow-x-hidden overscroll-contain bg-[#111]/70 p-4 backdrop-blur-sm"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -87,7 +87,7 @@ export function FlatmateCelebration({
             <motion.span
               key={i}
               aria-hidden="true"
-              className="pointer-events-none absolute top-0"
+              className="pointer-events-none fixed top-0"
               style={{
                 left: `${piece.left}%`,
                 width: piece.size,
@@ -104,7 +104,7 @@ export function FlatmateCelebration({
           {/* Card. Clicks inside it do not close the dialog. */}
           <motion.div
             onClick={(event) => event.stopPropagation()}
-            className="relative w-full max-w-md rounded-[28px] border-2 border-[#111] bg-[#f4efe6] p-6 text-center shadow-[10px_10px_0_#111] md:p-8"
+            className="relative m-auto w-full max-w-md rounded-[28px] border-2 border-[#111] bg-[#f4efe6] p-6 text-center shadow-[10px_10px_0_#111] md:p-8"
             initial={reduce ? { opacity: 0 } : { scale: 0.7, rotate: -4, y: 40, opacity: 0 }}
             animate={{ scale: 1, rotate: 0, y: 0, opacity: 1 }}
             exit={{ scale: 0.9, opacity: 0 }}

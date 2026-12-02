@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { Check, X } from 'lucide-react'
 import { type Plan, type PurchaseResult } from '@/lib/payments-api'
 import { useLivePayments } from '@/lib/use-payment-mode'
+import { Spinner } from '@/components/ui/foundation'
 import { buyPlan, PLANS, TEST_PAYMENT } from '@/lib/checkout'
 import { PurchaseCelebration } from '@/components/purchase-celebration'
 
@@ -134,9 +135,9 @@ export function PricingPage() {
             role="dialog"
             aria-modal="true"
             data-scroll-lock
-            className="fixed inset-0 z-50 grid place-items-center bg-[#111]/60 p-5"
+            className="fixed inset-0 z-50 flex overflow-y-auto overscroll-contain bg-[#111]/60 p-5"
           >
-            <div className="w-full max-w-md border-2 border-[#111] bg-[#f4efe6] p-6 text-[#111] shadow-[7px_7px_0_#111]">
+            <div className="m-auto w-full max-w-md border-2 border-[#111] bg-[#f4efe6] p-6 text-[#111] shadow-[7px_7px_0_#111]">
               <p className="border-2 border-[#111] bg-[#ff4d2e] p-3 font-mono text-xs uppercase text-white">
                 Secure Razorpay checkout · amount verified by the server
               </p>
@@ -167,8 +168,9 @@ export function PricingPage() {
                 <button
                   disabled={busy}
                   onClick={() => handleConfirm(modal)}
-                  className="flex-1 bg-[#111] px-4 py-3 font-mono text-xs uppercase text-white disabled:opacity-50"
+                  className="flex flex-1 items-center justify-center gap-2 bg-[#111] px-4 py-3 font-mono text-xs uppercase text-white disabled:opacity-50"
                 >
+                  {busy && <Spinner className="size-3.5" />}
                   {busy ? 'Opening…' : 'Pay now'}
                 </button>
                 <button

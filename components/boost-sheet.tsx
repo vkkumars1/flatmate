@@ -9,6 +9,7 @@ import { Check, X, Zap } from 'lucide-react'
 import { buyPlan, BOOST_PACKS, TEST_PAYMENT } from '@/lib/checkout'
 import type { PurchaseResult } from '@/lib/payments-api'
 import { useLivePayments } from '@/lib/use-payment-mode'
+import { Spinner } from '@/components/ui/foundation'
 import { useAuthStore } from '@/store/auth'
 import { playPaywallSound } from '@/lib/sounds'
 import { spring } from '@/lib/motion'
@@ -88,7 +89,7 @@ export function BoostSheet({
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={spring.soft}
-            className="relative w-full max-w-md rounded-t-[28px] border-2 border-[#111] bg-[#f4efe6] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_0_#111] sm:rounded-[28px] sm:shadow-[8px_8px_0_#111]"
+            className="sheet-scroll relative max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[28px] border-2 border-[#111] bg-[#f4efe6] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_0_#111] sm:rounded-[28px] sm:shadow-[8px_8px_0_#111]"
           >
             <button
               type="button"
@@ -149,8 +150,9 @@ export function BoostSheet({
               type="button"
               onClick={() => void buy()}
               disabled={busy}
-              className="mt-5 w-full rounded-full border-2 border-[#111] bg-[#ff4d2e] py-4 font-bold text-white shadow-[4px_4px_0_#111] transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-60"
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-full border-2 border-[#111] bg-[#ff4d2e] py-4 font-bold text-white shadow-[4px_4px_0_#111] transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-60"
             >
+              {busy && <Spinner />}
               {busy ? 'Opening checkout…' : `Pay ${pack.price} for +${pack.boosts} boosts`}
             </button>
             {error && (

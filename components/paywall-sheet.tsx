@@ -12,6 +12,8 @@ import type { PurchaseResult } from '@/lib/payments-api'
 import { useLivePayments } from '@/lib/use-payment-mode'
 import { useAuthStore } from '@/store/auth'
 import { playPaywallSound } from '@/lib/sounds'
+import { SheetHandle, useSheetDrag } from '@/components/ui/motion-kit'
+import { Spinner } from '@/components/ui/foundation'
 
 /**
  * Paywall in the style of a dating app: a bottom sheet that springs up when the free daily swipes run out.
@@ -30,6 +32,7 @@ export function PaywallSheet({
 }) {
   const [selected, setSelected] = useState<'VERIFIED' | 'BOOST'>('VERIFIED')
   const [busy, setBusy] = useState(false)
+  const { sheetProps, onHandleDown } = useSheetDrag(onClose, 120)
   // Real payers see a short Razorpay note; test accounts see the demo payment details.
   const live = useLivePayments()
   const [error, setError] = useState('')
@@ -98,26 +101,21 @@ export function PaywallSheet({
             exit={{ opacity: 0 }}
             onClick={onClose}
           />
-          {/* The sheet itself. Dragging it down far enough closes it. */}
+          {/* The sheet itself. It scrolls when taller than the screen; dragging the handle down closes it. */}
           <motion.section
             key="sheet"
             role="dialog"
             aria-modal="true"
             aria-labelledby="paywall-title"
-            className="fixed inset-x-0 bottom-0 z-[81] mx-auto max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border-2 border-b-0 border-[#111] bg-[#f4efe6] px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_0_#111] md:bottom-8 md:rounded-[28px] md:border-b-2 md:shadow-[10px_10px_0_#111]"
+            className="sheet-scroll fixed inset-x-0 bottom-0 z-[81] mx-auto max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[28px] border-2 border-b-0 border-[#111] bg-[#f4efe6] px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_0_#111] md:bottom-8 md:rounded-[28px] md:border-b-2 md:shadow-[10px_10px_0_#111]"
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', stiffness: 300, damping: 32 }}
-            drag="y"
-            dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0, bottom: 0.6 }}
-            onDragEnd={(_, info) => {
-              if (info.offset.y > 120) onClose()
-            }}
+            {...sheetProps}
           >
-            {/* Drag handle and close button */}
-            <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-[#111]/20" aria-hidden="true" />
+            {/* Drag handle (drag it down to close) and close button. The rest of the sheet scrolls with a finger. */}
+            <SheetHandle onHandleDown={onHandleDown} />
             <button
               type="button"
               onClick={onClose}
@@ -247,6 +245,7 @@ export function PaywallSheet({
               disabled={busy}
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-full border-2 border-[#111] bg-[#ff4d2e] py-4 font-bold text-white shadow-[4px_4px_0_#111] transition active:translate-x-1 active:translate-y-1 active:shadow-none disabled:opacity-70"
             >
+              {busy && <Spinner />}
               {busy
                 ? 'Waiting for payment…'
                 : selected === 'BOOST'

@@ -3,7 +3,7 @@
 // a particle burst for big moments, a confirmation sheet for risky actions, and bouncing typing dots.
 
 import { useEffect, useMemo } from 'react'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, motion, useDragControls, useReducedMotion, type PanInfo } from 'framer-motion'
 import { spring, haptic } from '@/lib/motion'
 
 /**
@@ -74,6 +74,41 @@ export function Burst({
 }
 
 /**
+ * Drag-down-to-close for a bottom sheet. The drag starts only from the grab handle at the top, never from
+ * the content, so on a phone a finger anywhere else scrolls the sheet like a normal page.
+ * Spread sheetProps on the sheet and pass onHandleDown to <SheetHandle>.
+ */
+export function useSheetDrag(onClose: () => void, distance = 110) {
+  const controls = useDragControls()
+  return {
+    sheetProps: {
+      drag: 'y' as const,
+      dragListener: false,
+      dragControls: controls,
+      dragConstraints: { top: 0, bottom: 0 },
+      dragElastic: { top: 0, bottom: 0.6 },
+      onDragEnd: (_: unknown, info: PanInfo) => {
+        if (info.offset.y > distance || info.velocity.y > 700) onClose()
+      },
+    },
+    onHandleDown: (event: React.PointerEvent) => controls.start(event),
+  }
+}
+
+/** The grab bar at the top of a bottom sheet. A wide, tall touch area so it is easy to catch with a thumb. */
+export function SheetHandle({ onHandleDown }: { onHandleDown: (event: React.PointerEvent) => void }) {
+  return (
+    <div
+      aria-hidden="true"
+      onPointerDown={onHandleDown}
+      className="-mx-5 -mt-3 mb-3 flex h-8 cursor-grab touch-none items-center justify-center active:cursor-grabbing"
+    >
+      <span className="h-1.5 w-12 rounded-full bg-[#111]/25" />
+    </div>
+  )
+}
+
+/**
  * A bottom sheet that asks "are you sure?" before a risky action (like blocking someone).
  * It springs up, can be dragged down to cancel, and gives a small buzz on confirm.
  */
@@ -98,6 +133,7 @@ export function ConfirmSheet({
   onConfirm: () => void
   onCancel: () => void
 }) {
+  const { sheetProps, onHandleDown } = useSheetDrag(onCancel, 100)
   // Escape closes the sheet, like any dialog.
   useEffect(() => {
     if (!open) return
@@ -126,19 +162,14 @@ export function ConfirmSheet({
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="confirm-title"
-            className="fixed inset-x-0 bottom-0 z-[86] mx-auto w-full max-w-md rounded-t-[28px] border-2 border-b-0 border-[#111] bg-[#f4efe6] px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_0_#111] md:bottom-8 md:rounded-[28px] md:border-b-2 md:shadow-[10px_10px_0_#111]"
+            className="sheet-scroll fixed inset-x-0 bottom-0 z-[86] mx-auto max-h-[88dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[28px] border-2 border-b-0 border-[#111] bg-[#f4efe6] px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_0_#111] md:bottom-8 md:rounded-[28px] md:border-b-2 md:shadow-[10px_10px_0_#111]"
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={spring.sheet}
-            drag="y"
-            dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0, bottom: 0.6 }}
-            onDragEnd={(_, info) => {
-              if (info.offset.y > 100) onCancel()
-            }}
+            {...sheetProps}
           >
-            <div className="mx-auto mb-5 h-1.5 w-12 rounded-full bg-[#111]/20" aria-hidden="true" />
+            <SheetHandle onHandleDown={onHandleDown} />
             <motion.h2
               id="confirm-title"
               className="font-display text-3xl font-extrabold leading-tight tracking-[-.05em]"

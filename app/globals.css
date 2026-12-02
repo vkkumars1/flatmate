@@ -17,7 +17,8 @@ button, a { touch-action: manipulation; }
 .discover-card { transform-style: preserve-3d; backface-visibility: hidden; touch-action: pan-y; will-change: transform; }
 @media (max-width: 640px) {
   .hero-sticker { display: none; }
-  .discover-card { overflow-y: auto; overscroll-behavior: contain; }
+  /* Long card details scroll inside the card; once the card is at its end, the swipe carries on to the page. */
+  .discover-card { overflow-y: auto; overscroll-behavior-y: auto; }
   main { scroll-margin-top: env(safe-area-inset-top); }
   input, select, textarea { font-size: max(16px, 1em); }
 }
@@ -51,4 +52,37 @@ html:has([data-scroll-lock]) body { overflow: hidden; }
   mask-image: linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
   scrollbar-width: thin;
   scrollbar-color: rgba(17, 17, 17, 0.25) transparent;
+}
+
+/* Scrollable sheets and drawers: smooth momentum scrolling on phones, a slim scrollbar, and a soft shadow at
+   the top or bottom edge only while there is more to scroll in that direction ("scroll shadows"). */
+.sheet-scroll {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(17, 17, 17, 0.25) transparent;
+  background:
+    linear-gradient(#f4efe6 30%, rgba(244, 239, 230, 0)) top / 100% 40px no-repeat local,
+    linear-gradient(rgba(244, 239, 230, 0), #f4efe6 70%) bottom / 100% 40px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgba(17, 17, 17, 0.18), transparent) top / 100% 14px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgba(17, 17, 17, 0.18), transparent) bottom / 100% 14px no-repeat scroll,
+    #f4efe6;
+}
+
+/* Loading placeholders: a soft band of light sweeps across instead of a plain blink. */
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  animation: none;
+}
+.skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+  animation: skeleton-sweep 1.3s ease-in-out infinite;
+}
+@keyframes skeleton-sweep { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer::after { animation: none; }
 }

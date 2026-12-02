@@ -69,13 +69,13 @@ export function PurchaseCelebration({
           aria-modal="true"
           aria-labelledby="purchase-title"
           data-scroll-lock
-          className="fixed inset-0 z-[95] grid place-items-center overflow-hidden bg-[#111]/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[95] flex overflow-y-auto overflow-x-hidden overscroll-contain bg-[#111]/70 p-4 backdrop-blur-sm"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
         >
           <motion.div
-            className="relative w-full max-w-sm overflow-visible rounded-[28px] border-2 border-[#111] bg-[#f4efe6] p-6 text-center shadow-[10px_10px_0_#111]"
+            className="relative m-auto w-full max-w-sm overflow-visible rounded-[28px] border-2 border-[#111] bg-[#f4efe6] p-6 text-center shadow-[10px_10px_0_#111]"
             initial={reduce ? { opacity: 0 } : { y: 120, scale: 0.6, rotate: 6, opacity: 0 }}
             animate={{ y: 0, scale: 1, rotate: 0, opacity: 1 }}
             exit={{ y: 40, scale: 0.9, opacity: 0 }}
