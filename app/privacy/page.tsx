@@ -2,7 +2,7 @@
 import type { Metadata } from 'next'
 import { LegalPage } from '@/components/legal-page'
 
-export const metadata: Metadata = { title: 'Privacy Policy | FlatFit' }
+export const metadata: Metadata = { title: 'Privacy Policy', alternates: { canonical: '/privacy' } }
 
 /** Page at /privacy. */
 export default function PrivacyRoute() {

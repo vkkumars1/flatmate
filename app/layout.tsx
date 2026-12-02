@@ -5,11 +5,23 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import { AppShell } from '@/components/app-shell'
 import { AuthBoot } from '@/components/auth-boot'
+import { SITE_URL } from '@/lib/site'
 
-// Title and description used by browsers and link previews.
+const TITLE = 'FlatFit | Find Flatmates and Roommates in India'
+const DESCRIPTION =
+  'Find a compatible flatmate in Gurugram, Bangalore, Pune, Delhi, Mumbai and 10 more cities. Swipe, match on sleep, cleanliness, food and budget, then chat in real time. Free to start.'
+
+// Title, description and link preview used by browsers, search engines and chat apps.
+// Pages can set their own title; it is shown as "Page title | FlatFit".
 export const metadata: Metadata = {
-  title: 'FlatFit | Find your kind of flatmate',
-  description: 'Swipe on compatible flatmates, match on shared habits, and start a real conversation.',
+  metadataBase: new URL(SITE_URL),
+  title: { default: TITLE, template: '%s | FlatFit' },
+  description: DESCRIPTION,
+  keywords: ['flatmate', 'roommate', 'flatmates in India', 'find flatmate', 'shared flat', 'room for rent', 'PG'],
+  openGraph: { type: 'website', siteName: 'FlatFit', title: TITLE, description: DESCRIPTION, url: '/', locale: 'en_IN' },
+  twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION },
+  // Google Search Console checks this tag to confirm who owns the site.
+  verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION },
   generator: 'FlatFit',
 }
 

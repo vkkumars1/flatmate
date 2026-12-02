@@ -2,7 +2,7 @@
 import type { Metadata } from 'next'
 import { LegalPage } from '@/components/legal-page'
 
-export const metadata: Metadata = { title: 'Terms of Service | FlatFit' }
+export const metadata: Metadata = { title: 'Terms of Service', alternates: { canonical: '/terms' } }
 
 /** Page at /terms. */
 export default function TermsRoute() {
