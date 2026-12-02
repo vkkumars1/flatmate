@@ -5,7 +5,7 @@ import { SITE_URL } from '@/lib/site'
 /** Rules for search engine crawlers, plus the sitemap address. */
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: '*', allow: '/', disallow: ['/discover', '/matches', '/profile', '/onboarding'] },
+    rules: { userAgent: '*', allow: '/', disallow: ['/discover', '/matches', '/profile', '/onboarding', '/account'] },
     sitemap: `${SITE_URL}/sitemap.xml`,
   }
 }

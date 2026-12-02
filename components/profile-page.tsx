@@ -7,7 +7,17 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAuthStore } from '@/store/auth'
 import { CITIES } from '@/lib/cities'
 import { Check, ChevronDown, LogOut, Moon, Pencil, ShieldCheck, Sun } from 'lucide-react'
-import { getBlocks, getProfile, saveProfile, unblockUser, type BlockedUser } from '@/lib/mock-api'
+import {
+  deleteAccount,
+  getBlocks,
+  getProfile,
+  resendVerifyEmail,
+  saveProfile,
+  unblockUser,
+  type BlockedUser,
+} from '@/lib/mock-api'
+import { ConfirmSheet } from '@/components/ui/motion-kit'
+import { wipeBrowserSession } from '@/lib/auth-api'
 import { getSocket } from '@/lib/socket'
 import { logout as endSession } from '@/lib/auth-api'
 import { Avatar } from '@/components/avatar'
@@ -210,6 +220,7 @@ export function ProfilePage() {
                     {label}
                   </p>
                 ))}
+                {loaded && !profile.email && <ResendVerify />}
               </div>
             </div>
           </div>
@@ -304,6 +315,7 @@ export function ProfilePage() {
         </section>
         {/* Blocked users list */}
         <BlockedUsers />
+        <DeleteAccount />
       </div>
     </main>
   )
@@ -380,6 +392,78 @@ function BlockedUsers() {
           </div>
         ))
       )}
+    </section>
+  )
+}
+
+/** "Send confirm link" under the unchecked Email row. */
+function ResendVerify() {
+  const [state, setState] = useState<'idle' | 'busy' | 'sent' | 'failed'>('idle')
+  return (
+    <button
+      type="button"
+      disabled={state === 'busy' || state === 'sent'}
+      onClick={async () => {
+        setState('busy')
+        try {
+          const r = await resendVerifyEmail()
+          setState(r.sent || r.verified ? 'sent' : 'failed')
+        } catch {
+          setState('failed')
+        }
+      }}
+      className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#ff4d2e] underline-offset-4 hover:underline disabled:opacity-70"
+    >
+      {state === 'busy'
+        ? 'Sending…'
+        : state === 'sent'
+          ? 'Link sent, check your inbox'
+          : state === 'failed'
+            ? 'Could not send, try again'
+            : 'Send confirm link'}
+    </button>
+  )
+}
+
+/** Deletes the account for good, after an "are you sure?" sheet. */
+function DeleteAccount() {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  return (
+    <section className="mt-8 border-2 border-dashed border-[#a32f1d]/50 p-5">
+      <h2 className="font-black">Delete account</h2>
+      <p className="mt-1 text-sm opacity-70">Removes your profile, matches, chats and payment history. This cannot be undone.</p>
+      {error && <p role="alert" className="mt-2 text-sm text-[#a32f1d]">{error}</p>}
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="mt-4 border-2 border-[#a32f1d] px-4 py-2.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#a32f1d] transition hover:bg-[#a32f1d] hover:text-white"
+      >
+        Delete my account
+      </button>
+      <ConfirmSheet
+        open={open}
+        title="Delete your account?"
+        body="Everything goes: profile, matches, chats and payments. You will be logged out on every device."
+        confirmLabel="Delete forever"
+        busyLabel="Deleting…"
+        busy={busy}
+        tone="danger"
+        onConfirm={async () => {
+          setBusy(true)
+          try {
+            await deleteAccount()
+            await wipeBrowserSession()
+            window.location.replace('/')
+          } catch (cause) {
+            setBusy(false)
+            setOpen(false)
+            setError(cause instanceof Error ? cause.message : 'Could not delete your account.')
+          }
+        }}
+        onCancel={() => !busy && setOpen(false)}
+      />
     </section>
   )
 }

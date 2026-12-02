@@ -62,6 +62,8 @@ type DiscoverItem = {
   // This person already liked (or boosted) me, so liking back is an instant match.
   likedYou?: boolean
   boostedYou?: boolean
+  // A demo flatmate (sample profile), not a real person.
+  demo?: boolean
 }
 // The three ways to swipe a card.
 type SwipeAction = 'like' | 'pass' | 'super'
@@ -581,6 +583,15 @@ function DeckCard({
             {card.boostedYou ? <Zap size={12} fill="currentColor" /> : <Heart size={12} fill="currentColor" />}
             {card.boostedYou ? 'Boosted you' : 'Likes you'}
           </motion.div>
+        )}
+        {/* Sample profiles are labelled, so nobody mistakes them for a real person */}
+        {card.demo && (
+          <span
+            title="A sample profile that shows how FlatFit works"
+            className={`absolute left-4 ${card.likedYou ? 'top-14' : 'top-4'} rounded-full border-2 border-[#111] bg-white/90 px-2.5 py-1 font-mono text-[9px] font-black uppercase tracking-wider shadow-[2px_2px_0_#111] backdrop-blur`}
+          >
+            Demo
+          </span>
         )}
         <motion.div
           style={{ opacity: likeOpacity, scale: reduce ? 1 : likeScale, rotate: -12 }}

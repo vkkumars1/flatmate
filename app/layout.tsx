@@ -28,6 +28,8 @@ export const metadata: Metadata = {
   // Google Search Console checks this tag to confirm who owns the site.
   verification: { google: GOOGLE_CODE },
   generator: 'FlatFit',
+  // iPhone "Add to Home Screen" opens full screen with this name.
+  appleWebApp: { capable: true, title: 'FlatFit', statusBarStyle: 'default' },
 }
 
 // Light color scheme and the cream theme color for mobile browser bars.

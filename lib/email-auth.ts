@@ -92,3 +92,18 @@ export async function signInWithEmail(email: string, password: string) {
 // Shorter names for the same functions, kept so older imports still work.
 export const signUpEmail = signUpWithEmail
 export const signInEmail = signInWithEmail
+
+/** Asks for a reset link. The server answers the same whether or not the account exists. */
+export async function requestPasswordReset(email: string) {
+  await api('/auth/password/forgot', { method: 'POST', body: JSON.stringify({ email: email.trim().toLowerCase() }) })
+}
+
+/** Sets a new password from the emailed link. Every device is logged out after. */
+export async function resetPassword(token: string, password: string) {
+  await api('/auth/password/reset', { method: 'POST', body: JSON.stringify({ token, password }) })
+}
+
+/** Confirms the email from the emailed link. */
+export async function verifyEmail(token: string) {
+  await api('/auth/email/verify', { method: 'POST', body: JSON.stringify({ token }) })
+}

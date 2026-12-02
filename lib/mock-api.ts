@@ -74,6 +74,8 @@ type DiscoverItem = {
   // This person already liked (or boosted) me, so a right swipe is an instant match.
   likedYou?: boolean
   boostedYou?: boolean
+  // A demo flatmate (sample profile), not a real person.
+  demo?: boolean
 }
 
 /**
@@ -402,9 +404,10 @@ export async function getProfile() {
     ...(result.user ?? {}),
     ...(result.profile ?? {}),
     plan: result.plan,
-    phone: result.verification?.phone,
-    email: result.verification?.email,
-    selfie: result.verification?.selfie,
+    // The server sends 'NONE' | 'PENDING' | 'VERIFIED' | 'REJECTED'; only VERIFIED counts.
+    phone: String(result.verification?.phone) === 'VERIFIED',
+    email: !!result.user?.emailVerified || String(result.verification?.email) === 'VERIFIED',
+    selfie: String(result.verification?.selfie) === 'VERIFIED',
     lifestyle: result.lifestyle,
     dealBreakers: result.dealBreakers,
   }
@@ -593,4 +596,22 @@ export async function respondToLike(fromUserId: string, accept: boolean) {
     method: 'POST',
     body: JSON.stringify({ fromUserId, accept }),
   })
+}
+
+/** Reports a person to the FlatFit team. */
+export async function reportUser(targetUserId: string, reason: string) {
+  if (USE_MOCKS) return
+  await api('/reports', { method: 'POST', body: JSON.stringify({ targetUserId, reason }) })
+}
+
+/** Sends the "confirm your email" link again. */
+export async function resendVerifyEmail() {
+  if (USE_MOCKS) return { sent: false, verified: true }
+  return api<{ sent: boolean; verified: boolean }>('/me/verify-email', { method: 'POST' })
+}
+
+/** Deletes the account for good. The caller then wipes the browser session. */
+export async function deleteAccount() {
+  if (USE_MOCKS) return
+  await api('/me', { method: 'DELETE' })
 }

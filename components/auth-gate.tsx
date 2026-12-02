@@ -8,14 +8,14 @@ import { useRouter, usePathname } from 'next/navigation'
 import { ArrowRight, Lock, Mail, Sparkles, UserRound } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useAuthStore } from '@/store/auth'
-import { DEMO_ACCOUNT, signInEmail, signUpEmail, firstNameOf } from '@/lib/email-auth'
+import { DEMO_ACCOUNT, signInEmail, signUpEmail, firstNameOf, requestPasswordReset } from '@/lib/email-auth'
 import { isDemoMode, getRefreshToken } from '@/lib/api'
 import { GoogleSignIn } from '@/components/google-signin'
 import { playWelcomeSound } from '@/lib/sounds'
 import { wasAwayLong } from '@/lib/auth-api'
 
 // Pages anyone can open without signing in.
-const PUBLIC_PREFIXES = ['/', '/waking-up', '/privacy', '/terms', '/refund', '/shipping', '/contact', '/flatmates']
+const PUBLIC_PREFIXES = ['/', '/account', '/waking-up', '/privacy', '/terms', '/refund', '/shipping', '/contact', '/flatmates']
 
 // Which tab of the auth card is active.
 type Mode = 'signin' | 'signup'
@@ -41,6 +41,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // A friendly note, like "we emailed you a reset link".
+  const [info, setInfo] = useState<string | null>(null)
   const [welcomeName, setWelcomeName] = useState<string | null>(null)
   const reduceMotion = useReducedMotion()
 
@@ -269,6 +271,30 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
               {busy ? 'One moment…' : mode === 'signup' ? 'Create account' : 'Log in'}
             </button>
           </form>
+          {/* Forgot password: emails a reset link to the address typed above */}
+          {mode === 'signin' && !demoMode && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setError(null)
+                setInfo(null)
+                if (!email.includes('@')) return setError('Type your email above, then tap Forgot password.')
+                setBusy(true)
+                try {
+                  await requestPasswordReset(email)
+                  setInfo(`If ${email.trim()} has an account, a reset link is on its way. Check your inbox and spam.`)
+                } catch (cause) {
+                  setError(cause instanceof Error ? cause.message : 'Could not send the link. Try again.')
+                } finally {
+                  setBusy(false)
+                }
+              }}
+              className="mt-3 block w-full text-center font-mono text-[10px] font-bold uppercase tracking-wider text-[#111]/60 underline-offset-4 hover:text-[#111] hover:underline"
+            >
+              Forgot password?
+            </button>
+          )}
 
           {/* Continue with Google, under the form */}
           {!demoMode && (
@@ -305,6 +331,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                 Demo activity is separate from your real account.
               </p>
             </section>
+          )}
+          {info && (
+            <p role="status" className="mt-4 rounded-lg bg-[#c8ff3d]/40 px-3 py-2 text-center text-sm text-[#111]">
+              {info}
+            </p>
           )}
           {/* Error message from validation or the server */}
           {error && (

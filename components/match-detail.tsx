@@ -18,13 +18,14 @@ import {
   useTransform,
   type Variants,
 } from 'framer-motion'
-import { ArrowLeft, Ban, Check, ChevronDown, Info, Send, ShieldCheck, Sparkles, Video, X } from 'lucide-react'
+import { ArrowLeft, Ban, Check, ChevronDown, Flag, Info, Send, ShieldCheck, Sparkles, Video, X } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   acceptAgreement,
   blockUser,
+  reportUser,
   getAgreement,
   getCompatibility,
   getMatches,
@@ -794,6 +795,8 @@ export function MatchDetail({ matchId }: { matchId: string }) {
   const [blocking, setBlocking] = useState(false)
   // True while the "Block this person?" sheet is open.
   const [confirmBlock, setConfirmBlock] = useState(false)
+  // True while the "Report this person?" sheet is open.
+  const [confirmReport, setConfirmReport] = useState(false)
   const reduce = useReducedMotion()
   const router = useRouter()
   const otherId = match?.otherUser.id
@@ -965,7 +968,7 @@ export function MatchDetail({ matchId }: { matchId: string }) {
             </h1>
           </motion.div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* The match badge pops in last. */}
           <motion.div
             variants={reduce ? fade : pop}
@@ -981,6 +984,14 @@ export function MatchDetail({ matchId }: { matchId: string }) {
           >
             <Ban size={15} /> {blocking ? 'Blocking…' : 'Block'}
           </button>
+          <button
+            type="button"
+            onClick={() => setConfirmReport(true)}
+            disabled={blocking}
+            className="flex items-center gap-2 border-2 border-[#111] bg-white px-4 py-3 font-mono text-[10px] font-black uppercase text-[#a32f1d] transition hover:bg-[#a32f1d] hover:text-white disabled:opacity-50"
+          >
+            <Flag size={15} /> Report
+          </button>
         </div>
       </motion.div>
       {/* Asks "are you sure?" before blocking. Cancel is ignored while the block is running. */}
@@ -995,6 +1006,24 @@ export function MatchDetail({ matchId }: { matchId: string }) {
         onConfirm={() => void block()}
         onCancel={() => {
           if (!blocking) setConfirmBlock(false)
+        }}
+      />
+      {/* Report also blocks, so the person can't keep messaging while we review. */}
+      <ConfirmSheet
+        open={confirmReport}
+        title={`Report ${match.otherUser.name.split(' ')[0]}?`}
+        body="Our team will review this profile. We'll also block them, so they can't see or message you."
+        confirmLabel="Report & block"
+        busyLabel="Reporting…"
+        busy={blocking}
+        tone="danger"
+        onConfirm={async () => {
+          if (otherId) await reportUser(otherId, 'Reported from chat').catch(() => undefined)
+          setConfirmReport(false)
+          await block()
+        }}
+        onCancel={() => {
+          if (!blocking) setConfirmReport(false)
         }}
       />
       {/* Tabs. The black active block slides to the tab you pick. */}
