@@ -582,6 +582,11 @@ export type LikeRequest = {
   boosted: boolean
 }
 
+/** Match requests still waiting for my answer (people who liked or boosted me), newest first. */
+export async function getLikeRequests() {
+  return (await api<{ items: LikeRequest[] }>('/swipes/requests')).items
+}
+
 /** Accepts or declines a live match request. Accepting makes the match; it does not cost a swipe. */
 export async function respondToLike(fromUserId: string, accept: boolean) {
   return api<{ matched: boolean; matchId: string | null }>('/swipes/respond', {
