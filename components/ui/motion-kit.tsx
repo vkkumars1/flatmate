@@ -5,6 +5,7 @@
 import { useEffect, useMemo } from 'react'
 import { AnimatePresence, motion, useDragControls, useReducedMotion, type PanInfo } from 'framer-motion'
 import { spring, haptic } from '@/lib/motion'
+import { Spinner } from '@/components/ui/foundation'
 
 /**
  * A one-shot burst of shapes flying out from the center of its parent.
@@ -204,8 +205,9 @@ export function ConfirmSheet({
                   haptic([10, 40, 10])
                   onConfirm()
                 }}
-                className={`rounded-full border-2 border-[#111] py-3.5 font-bold text-white shadow-[3px_3px_0_#111] disabled:opacity-60 ${tone === 'danger' ? 'bg-[#111]' : 'bg-[#ff4d2e]'}`}
+                className={`flex items-center justify-center gap-2 rounded-full border-2 border-[#111] py-3.5 font-bold text-white shadow-[3px_3px_0_#111] disabled:opacity-60 ${tone === 'danger' ? 'bg-[#111]' : 'bg-[#ff4d2e]'}`}
               >
+                {busy && <Spinner />}
                 {busy ? (busyLabel ?? 'Working…') : confirmLabel}
               </motion.button>
             </div>

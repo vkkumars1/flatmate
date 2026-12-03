@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from 'framer-motion'
 import { Heart, X, Zap } from 'lucide-react'
+import { Spinner } from '@/components/ui/foundation'
 import { getSocket } from '@/lib/socket'
 import { getLikeRequests, respondToLike, type LikeRequest } from '@/lib/mock-api'
 import { useAuthStore } from '@/store/auth'
@@ -181,7 +182,7 @@ export function MatchRequests() {
                     onClick={() => void answer(false)}
                     className="flex items-center justify-center gap-2 rounded-full border-2 border-[#111] bg-white py-3.5 font-bold shadow-[3px_3px_0_#111] disabled:opacity-60"
                   >
-                    <X size={18} /> Decline
+                    {busy ? <Spinner /> : <X size={18} />} Decline
                   </motion.button>
                   <motion.button
                     type="button"
@@ -192,7 +193,7 @@ export function MatchRequests() {
                     onClick={() => void answer(true)}
                     className="flex items-center justify-center gap-2 rounded-full border-2 border-[#111] bg-[#ff4d2e] py-3.5 font-bold text-white shadow-[3px_3px_0_#111] disabled:opacity-60"
                   >
-                    {current.boosted ? <Zap size={18} fill="currentColor" /> : <Heart size={18} fill="currentColor" />}
+                    {busy ? <Spinner /> : current.boosted ? <Zap size={18} fill="currentColor" /> : <Heart size={18} fill="currentColor" />}
                     Accept
                   </motion.button>
                 </div>

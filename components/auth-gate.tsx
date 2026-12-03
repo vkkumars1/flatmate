@@ -1,14 +1,16 @@
 'use client'
 
 // Protects private pages. If nobody is signed in, it blurs the page and shows a log in / sign up card.
-// After a successful sign in it shows a short welcome screen before letting the user through.
+// Sign up creates the account, shows a "Signed up" popup, then the person logs in.
+// After a log in it greets them: "You're in" the first time, "Welcome back" after that.
 
 import { useEffect, useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
-import { ArrowRight, Lock, Mail, Sparkles, UserRound } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Lock, Mail, Sparkles, UserRound } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useAuthStore } from '@/store/auth'
-import { DEMO_ACCOUNT, signInEmail, signUpEmail, firstNameOf, requestPasswordReset } from '@/lib/email-auth'
+import { DEMO_ACCOUNT, signInEmail, signUpEmail, firstNameOf, requestPasswordReset, timeGreeting } from '@/lib/email-auth'
+import { Spinner } from '@/components/ui/foundation'
 import { isDemoMode, getRefreshToken } from '@/lib/api'
 import { GoogleSignIn } from '@/components/google-signin'
 import { playWelcomeSound } from '@/lib/sounds'
@@ -43,13 +45,16 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null)
   // A friendly note, like "we emailed you a reset link".
   const [info, setInfo] = useState<string | null>(null)
-  const [welcomeName, setWelcomeName] = useState<string | null>(null)
+  const [welcome, setWelcome] = useState<{ name: string; isNew: boolean } | null>(null)
+  // Shown after a successful sign up, with a button to go to the log in form.
+  const [signedUp, setSignedUp] = useState(false)
+  const [sendingReset, setSendingReset] = useState(false)
   const reduceMotion = useReducedMotion()
 
   // Public pages render straight away.
   if (isPublic(pathname)) return <>{children}</>
   // Just signed in: show a friendly welcome screen first.
-  if (user && welcomeName)
+  if (user && welcome)
     return (
       <main className="relative grid min-h-screen place-items-center overflow-hidden bg-[#f4efe6] px-5 py-12 text-[#111]">
         <div
@@ -77,21 +82,23 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             <Sparkles size={34} aria-hidden="true" />
           </motion.div>
           <p className="font-mono text-[10px] font-bold uppercase tracking-[.22em] text-[#111]/55">
-            Flatfit · a new chapter
+            {timeGreeting()} · {welcome.isNew ? 'a new chapter' : 'good to see you again'}
           </p>
           <h1 className="mt-4 font-display text-5xl font-black leading-[.92] tracking-[-.06em] sm:text-7xl">
-            You&apos;re in,
+            {welcome.isNew ? <>You&apos;re in,</> : <>Welcome back,</>}
             <br />
-            <span className="text-[#ff4d2e]">{welcomeName}.</span>
+            <span className="text-[#ff4d2e]">{welcome.name}.</span>
           </h1>
           <p className="mx-auto mt-5 max-w-sm text-base leading-relaxed text-[#111]/65">
-            Your next great flatmate story starts right here.
+            {welcome.isNew
+              ? `${timeGreeting()}! Your next great flatmate story starts right here.`
+              : `${timeGreeting()}! Your matches and chats are right where you left them.`}
           </p>
           <motion.button
             type="button"
             onClick={() => {
               playWelcomeSound()
-              setWelcomeName(null)
+              setWelcome(null)
             }}
             whileHover={reduceMotion ? undefined : { scale: 1.06, rotate: -2 }}
             whileTap={reduceMotion ? undefined : { scale: 0.95 }}
@@ -126,11 +133,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     }
     try {
       setBusy(true)
-      const session =
-        mode === 'signup'
-          ? await signUpEmail(email, password, name.trim())
-          : await signInEmail(email, password)
-      setWelcomeName(firstNameOf({ user: { ...session.user, name: session.user.name || name.trim() } }))
+      if (mode === 'signup') {
+        await signUpEmail(email, password, name.trim())
+        setPassword('')
+        setSignedUp(true)
+        return
+      }
+      const session = await signInEmail(email, password)
+      setWelcome({ name: firstNameOf(session), isNew: session.isNewUser })
       playWelcomeSound()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Authentication failed. Please try again.')
@@ -145,7 +155,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     try {
       setBusy(true)
       const session = await signInEmail(DEMO_ACCOUNT.email, DEMO_ACCOUNT.password)
-      setWelcomeName(firstNameOf(session))
+      setWelcome({ name: firstNameOf(session), isNew: false })
       playWelcomeSound()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Demo sign-in failed')
@@ -183,7 +193,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             id="auth-title"
             className="mt-3 text-center font-display text-3xl font-extrabold tracking-[-.04em]"
           >
-            {mode === 'signup' ? 'Meet your next flatmate.' : 'Welcome back.'}
+            {mode === 'signup' ? 'Meet your next flatmate.' : 'Log in to Flatfit.'}
           </h1>
           <p className="mt-2 text-center text-sm text-[#111]/60">
             {mode === 'signup'
@@ -266,42 +276,44 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             <button
               type="submit"
               disabled={busy}
-              className="mt-1 w-full rounded-xl border-2 border-[#111] bg-[#ff4d2e] px-6 py-3.5 font-mono text-[11px] font-bold uppercase tracking-wider text-white shadow-[4px_4px_0_#111] transition hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none disabled:opacity-60"
+              className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#111] bg-[#ff4d2e] px-6 py-3.5 font-mono text-[11px] font-bold uppercase tracking-wider text-white shadow-[4px_4px_0_#111] transition hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none disabled:opacity-60"
             >
-              {busy ? 'One moment…' : mode === 'signup' ? 'Create account' : 'Log in'}
+              {busy && <Spinner />}
+              {busy ? (mode === 'signup' ? 'Creating account…' : 'Logging in…') : mode === 'signup' ? 'Create account' : 'Log in'}
             </button>
           </form>
           {/* Forgot password: emails a reset link to the address typed above */}
           {mode === 'signin' && !demoMode && (
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || sendingReset}
               onClick={async () => {
                 setError(null)
                 setInfo(null)
                 if (!email.includes('@')) return setError('Type your email above, then tap Forgot password.')
-                setBusy(true)
+                setSendingReset(true)
                 try {
                   await requestPasswordReset(email)
                   setInfo(`If ${email.trim()} has an account, a reset link is on its way. Check your inbox and spam.`)
                 } catch (cause) {
                   setError(cause instanceof Error ? cause.message : 'Could not send the link. Try again.')
                 } finally {
-                  setBusy(false)
+                  setSendingReset(false)
                 }
               }}
-              className="mt-3 block w-full text-center font-mono text-[10px] font-bold uppercase tracking-wider text-[#111]/60 underline-offset-4 hover:text-[#111] hover:underline"
+              className="mt-3 flex w-full items-center justify-center gap-2 text-center font-mono text-[10px] font-bold uppercase tracking-wider text-[#111]/60 underline-offset-4 hover:text-[#111] hover:underline"
             >
-              Forgot password?
+              {sendingReset && <Spinner className="size-3" />}
+              {sendingReset ? 'Sending link…' : 'Forgot password?'}
             </button>
           )}
 
           {/* Continue with Google, under the form */}
           {!demoMode && (
             <GoogleSignIn
-              onSignedIn={(first) => {
+              onSignedIn={(first, isNew) => {
                 setError(null)
-                setWelcomeName(first)
+                setWelcome({ name: first, isNew })
                 playWelcomeSound()
               }}
               onError={setError}
@@ -323,9 +335,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={handleDemoSignIn}
                 disabled={busy}
-                className="mt-3 w-full rounded-lg border-2 border-[#111] bg-[#c8ff3d] px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider shadow-[3px_3px_0_#111] transition hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none disabled:opacity-60"
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-[#111] bg-[#c8ff3d] px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider shadow-[3px_3px_0_#111] transition hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none disabled:opacity-60"
               >
-                Explore with demo
+                {busy && <Spinner />} Explore with demo
               </button>
               <p className="mt-2 text-center font-mono text-[10px] leading-relaxed text-[#111]/60">
                 Demo activity is separate from your real account.
@@ -345,6 +357,38 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             >
               {error}
             </p>
+          )}
+          {/* Sign up worked: confirm it, then send the person to the log in form with their email filled in */}
+          {signedUp && (
+            <div role="dialog" aria-modal="true" aria-labelledby="signedup-title" className="fixed inset-0 z-[60] grid place-items-center bg-[#111]/60 px-5">
+              <motion.div
+                initial={reduceMotion ? false : { opacity: 0, scale: 0.9, y: 16 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                transition={{ type: 'spring', stiffness: 160, damping: 18 }}
+                className="w-full max-w-sm rounded-[1.5rem] border-2 border-[#111] bg-white p-7 text-center shadow-[8px_8px_0_#111]"
+              >
+                <CheckCircle2 aria-hidden="true" size={48} className="mx-auto text-[#1f9d55]" />
+                <h2 id="signedup-title" className="mt-4 font-display text-2xl font-extrabold tracking-[-.03em]">
+                  Signed up successfully
+                </h2>
+                <p className="mt-2 text-sm text-[#111]/65">
+                  Your account for <b>{email.trim()}</b> is ready. Sign in to start finding flatmates.
+                  We also emailed you a link to confirm your address.
+                </p>
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => {
+                    setSignedUp(false)
+                    setMode('signin')
+                    setError(null)
+                  }}
+                  className="mt-6 w-full rounded-xl border-2 border-[#111] bg-[#ff4d2e] px-6 py-3.5 font-mono text-[11px] font-bold uppercase tracking-wider text-white shadow-[4px_4px_0_#111] transition hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none"
+                >
+                  Sign in
+                </button>
+              </motion.div>
+            </div>
           )}
           {/* Link back to the landing page */}
           <button

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAuthStore } from '@/store/auth'
 import { CITIES } from '@/lib/cities'
 import { Check, ChevronDown, LogOut, Moon, Pencil, ShieldCheck, Sun } from 'lucide-react'
+import { Spinner } from '@/components/ui/foundation'
 import {
   deleteAccount,
   getBlocks,
@@ -385,8 +386,9 @@ function BlockedUsers() {
               type="button"
               onClick={() => void unblock(item.userId)}
               disabled={busy === item.userId}
-              className="border-2 border-current px-3 py-2 font-mono text-xs uppercase disabled:opacity-50"
+              className="flex items-center gap-2 border-2 border-current px-3 py-2 font-mono text-xs uppercase disabled:opacity-50"
             >
+              {busy === item.userId && <Spinner className="size-3" />}
               {busy === item.userId ? 'Unblocking…' : 'Unblock'}
             </button>
           </div>
@@ -412,8 +414,9 @@ function ResendVerify() {
           setState('failed')
         }
       }}
-      className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#ff4d2e] underline-offset-4 hover:underline disabled:opacity-70"
+      className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#ff4d2e] underline-offset-4 hover:underline disabled:opacity-70"
     >
+      {state === 'busy' && <Spinner className="size-3" />}
       {state === 'busy'
         ? 'Sending…'
         : state === 'sent'

@@ -47,7 +47,7 @@ export function GoogleSignIn({
   onSignedIn,
   onError,
 }: {
-  onSignedIn: (firstName: string) => void
+  onSignedIn: (firstName: string, isNewUser: boolean) => void
   onError: (message: string) => void
 }) {
   const box = useRef<HTMLDivElement>(null)
@@ -70,7 +70,7 @@ export function GoogleSignIn({
             try {
               const result = await signInWithGoogle(credential)
               playLoginSound()
-              cb.current.onSignedIn(firstNameOf(result))
+              cb.current.onSignedIn(firstNameOf(result), result.isNewUser)
             } catch (e) {
               cb.current.onError(e instanceof Error ? e.message : 'Google sign in failed. Please try again.')
             } finally {

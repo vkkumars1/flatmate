@@ -7,6 +7,7 @@
  */
 
 import { CITIES } from '@/lib/cities'
+import { Spinner } from '@/components/ui/foundation'
 import { useEffect, useRef, useState } from 'react'
 import {
   AnimatePresence,
@@ -1113,6 +1114,7 @@ export function OnboardingFlow() {
                 transition={spring.snappy}
                 className="flex min-h-12 shrink-0 items-center gap-2 rounded-full border-2 border-black bg-[#ff4d2e] px-6 py-3 font-bold text-white shadow-[4px_4px_0_#111] transition-shadow hover:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff4d2e] disabled:cursor-not-allowed disabled:opacity-60"
               >
+                {(saving || uploadingPhotos) && <Spinner />}
                 {saving || uploadingPhotos
                   ? 'Saving…'
                   : index === steps.length - 2

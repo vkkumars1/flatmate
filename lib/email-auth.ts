@@ -30,6 +30,12 @@ export type AuthResponse = {
   isNewUser: boolean
 }
 
+/** "Good morning" / "Good afternoon" / "Good evening" for the person's local time. */
+export function timeGreeting(date = new Date()): string {
+  const h = date.getHours()
+  return h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+}
+
 /** The first name to greet someone with: Google's given name when we have it, else the first word of the name. */
 export function firstNameOf(result: Pick<AuthResponse, 'user' | 'firstName'>, fallback = 'friend'): string {
   return (result.firstName || result.user.name || '').trim().split(/\s+/)[0] || fallback
@@ -51,21 +57,16 @@ export async function signInWithGoogle(credential: string) {
 }
 
 /**
- * Creates a new account and signs the user in.
- * Saves both tokens: the access token for API calls and the refresh token to stay logged in later.
+ * Creates a new account. It does NOT sign in: the app shows "Signed up" and the person then logs in.
  */
 export async function signUpWithEmail(email: string, password: string, name?: string) {
   if (isDemoMode()) {
     throw new Error('Demo mode does not create real accounts. Use the demo sign-in below to explore the app.')
   }
-  const result = await api<AuthResponse>('/auth/email/signup', {
+  return api<{ user: { id: string; name: string } }>('/auth/email/signup', {
     method: 'POST',
     body: JSON.stringify({ email: email.trim().toLowerCase(), password, ...(name ? { name } : {}) }),
   })
-  setAccessToken(result.accessToken)
-  setRefreshToken(result.refreshToken)
-  useAuthStore.getState().setSession(result.user as never)
-  return result
 }
 
 /**

@@ -36,7 +36,7 @@ import {
 } from '@/lib/mock-api'
 import { getSocket } from '@/lib/socket'
 import { useAuthStore } from '@/store/auth'
-import { Skeleton } from '@/components/ui/foundation'
+import { Skeleton, Spinner } from '@/components/ui/foundation'
 import { chatSchema } from '@/lib/schemas'
 
 // A match as returned by the matches API.
@@ -982,7 +982,7 @@ export function MatchDetail({ matchId }: { matchId: string }) {
             disabled={blocking}
             className="flex items-center gap-2 border-2 border-[#111] bg-white px-4 py-3 font-mono text-[10px] font-black uppercase transition hover:bg-[#111] hover:text-white disabled:opacity-50"
           >
-            <Ban size={15} /> {blocking ? 'Blocking…' : 'Block'}
+            {blocking ? <Spinner /> : <Ban size={15} />} {blocking ? 'Blocking…' : 'Block'}
           </button>
           <button
             type="button"
