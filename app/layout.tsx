@@ -30,6 +30,8 @@ export const metadata: Metadata = {
   generator: 'FlatFit',
   // iPhone "Add to Home Screen" opens full screen with this name.
   appleWebApp: { capable: true, title: 'FlatFit', statusBarStyle: 'default' },
+  // iPhone uses this for the home screen icon (without it, the icon is a blurry screenshot of the page).
+  icons: { apple: '/pwa-icon?size=180&maskable=1' },
 }
 
 // Light color scheme and the cream theme color for mobile browser bars.
@@ -37,6 +39,8 @@ export const viewport: Viewport = {
   colorScheme: 'light',
   themeColor: '#F4EFE6',
   userScalable: true,
+  // Lets the page use the whole screen on notched phones; safe-area padding keeps the tab bar clear.
+  viewportFit: 'cover',
 }
 
 /**

@@ -1279,11 +1279,12 @@ export default function DiscoverFlow() {
             myCity={myCity}
             onClose={() => setFilterOpen(false)}
             onApply={async (next) => {
+              // Saving is quick; the new deck loads after the drawer has closed, under the usual card skeleton.
               await saveFilters(next)
               setFilters(next)
               setLoading(true)
               seen.current.clear()
-              await load()
+              void load()
             }}
           />
         )}

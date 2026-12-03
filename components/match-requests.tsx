@@ -28,7 +28,8 @@ export function MatchRequests() {
   const reduce = useReducedMotion()
   // Requests waiting to be answered. The first one is the top card of the stack.
   const [queue, setQueue] = useState<LikeRequest[]>([])
-  const [busy, setBusy] = useState(false)
+  // Which button is waiting on the server, so only that one spins.
+  const [busy, setBusy] = useState<'accept' | null>(null)
   const current = queue[0]
   // Which way the top card flies off: 1 for accept (right), -1 for decline (left).
   const [exitDir, setExitDir] = useState(1)
@@ -67,7 +68,13 @@ export function MatchRequests() {
   async function answer(accept: boolean) {
     if (!current || busy) return
     setExitDir(accept ? 1 : -1)
-    setBusy(true)
+    // Decline needs nothing back from the server: the card goes at once and the answer is sent behind it.
+    if (!accept) {
+      setQueue((q) => q.slice(1))
+      respondToLike(current.fromUserId, false).catch(() => {})
+      return
+    }
+    setBusy('accept')
     try {
       const res = await respondToLike(current.fromUserId, accept)
       if (accept && res.matched) {
@@ -78,7 +85,7 @@ export function MatchRequests() {
     } catch {
       // Already answered or they left: just drop the request.
     } finally {
-      setBusy(false)
+      setBusy(null)
       setQueue((q) => q.slice(1))
     }
   }
@@ -177,23 +184,23 @@ export function MatchRequests() {
                 <div className="mt-6 grid grid-cols-2 gap-3">
                   <motion.button
                     type="button"
-                    disabled={busy}
+                    disabled={!!busy}
                     whileTap={{ scale: 0.94 }}
                     onClick={() => void answer(false)}
                     className="flex items-center justify-center gap-2 rounded-full border-2 border-[#111] bg-white py-3.5 font-bold shadow-[3px_3px_0_#111] disabled:opacity-60"
                   >
-                    {busy ? <Spinner /> : <X size={18} />} Decline
+                    <X size={18} /> Decline
                   </motion.button>
                   <motion.button
                     type="button"
                     autoFocus
-                    disabled={busy}
+                    disabled={!!busy}
                     whileTap={{ scale: 0.94 }}
                     whileHover={reduce ? undefined : { y: -2 }}
                     onClick={() => void answer(true)}
                     className="flex items-center justify-center gap-2 rounded-full border-2 border-[#111] bg-[#ff4d2e] py-3.5 font-bold text-white shadow-[3px_3px_0_#111] disabled:opacity-60"
                   >
-                    {busy ? <Spinner /> : current.boosted ? <Zap size={18} fill="currentColor" /> : <Heart size={18} fill="currentColor" />}
+                    {busy === 'accept' ? <Spinner /> : current.boosted ? <Zap size={18} fill="currentColor" /> : <Heart size={18} fill="currentColor" />}
                     Accept
                   </motion.button>
                 </div>

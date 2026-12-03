@@ -42,7 +42,7 @@ function ScoreRing({ score }: { score: number }) {
   return (
     <div
       aria-label={`${score}% compatibility`}
-      className="relative flex size-14 shrink-0 items-center justify-center rounded-full"
+      className="relative hidden size-14 shrink-0 items-center justify-center rounded-full min-[360px]:flex"
       style={{ background: `conic-gradient(#ff4d2e ${score * 3.6}deg, #ded8ce 0deg)` }}
     >
       <div className="flex size-10 items-center justify-center rounded-full bg-[#f4efe6]">
@@ -154,7 +154,7 @@ export function MatchesList() {
   }, [mutate])
 
   return (
-    <main className="mx-auto min-h-screen max-w-5xl px-5 pb-8 pt-8 md:px-8 md:pt-16">
+    <main className="mx-auto min-h-screen max-w-5xl px-4 pb-8 sm:px-5 pt-8 md:px-8 md:pt-16">
       {/* Header: title, intro text and live connection status */}
       <header className="flex flex-col gap-6 border-b-2 border-[#111] pb-7 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -212,7 +212,7 @@ export function MatchesList() {
         </section>
       ) : matches.length > 0 ? (
         // Rows rise in one after another. Tapping a row presses it down a little.
-        <motion.div className="mt-8 grid gap-3" variants={stagger(0.06)} initial="hidden" animate="show">
+        <motion.div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-3" variants={stagger(0.06)} initial="hidden" animate="show">
           <AnimatePresence>
             {matches.map((match) => (
               <motion.div
@@ -227,7 +227,7 @@ export function MatchesList() {
                 {/* Match row: avatar, name, details, last message, score ring and arrow */}
                 <Link
                   href={`/matches/${match.matchId}`}
-                  className="group relative flex items-center gap-4 rounded-2xl border-2 border-[#111] bg-white p-4 shadow-[3px_3px_0_#111] transition hover:-translate-y-0.5 hover:shadow-[5px_5px_0_#111] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff4d2e] md:gap-6 md:p-5"
+                  className="group relative flex min-w-0 items-center gap-3 rounded-2xl border-2 border-[#111] bg-white p-4 shadow-[3px_3px_0_#111] transition hover:-translate-y-0.5 hover:shadow-[5px_5px_0_#111] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff4d2e] md:gap-6 md:p-5"
                 >
                   {/* Lime flash over a brand new match that fades away. */}
                   {freshIds.includes(match.matchId) && (
@@ -250,7 +250,7 @@ export function MatchesList() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-display text-2xl leading-none md:text-3xl">
+                      <h2 className="min-w-0 truncate font-display text-xl leading-none sm:text-2xl md:text-3xl">
                         {match.otherUser.name}, {match.otherUser.age}
                       </h2>
                       {match.unreadCount > 0 && <UnreadBadge count={match.unreadCount} />}

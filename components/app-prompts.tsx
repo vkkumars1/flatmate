@@ -1,8 +1,10 @@
 'use client'
 
 // Two friendly pop-ups at the bottom of the screen:
-// 1. "Install FlatFit" with the logo, when someone opens the site in a browser (Android/Chrome use the real
-//    install dialog; iPhone shows the two taps: Share, then Add to Home Screen).
+// 1. "Install FlatFit" with the logo, when someone opens the site in a phone browser. If the browser offers its
+//    own install dialog (Chrome on Android), the button opens it. Otherwise (every iPhone browser, Samsung
+//    Internet, in-app browsers) Apple/the browser does not let a site install itself, so the button shows the
+//    exact taps for that phone instead.
 // 2. "Turn on notifications" once someone is logged in, so likes, matches and messages reach their phone.
 // Each one, once closed, stays away for 3 days.
 
@@ -34,7 +36,9 @@ export function AppPrompts() {
   const user = useAuthStore((s) => s.user)
   const reduce = useReducedMotion()
   const [install, setInstall] = useState<InstallEvent | null>(null)
-  const [ios, setIos] = useState(false)
+  // Which phone we are on, for the manual steps. null on a computer.
+  const [phone, setPhone] = useState<'ios' | 'android' | null>(null)
+  const [steps, setSteps] = useState(false)
   const [showInstall, setShowInstall] = useState(false)
   const [showNotify, setShowNotify] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -48,8 +52,10 @@ export function AppPrompts() {
       setInstall(e as InstallEvent)
     }
     window.addEventListener('beforeinstallprompt', onPrompt)
-    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) && !/crios|fxios/i.test(navigator.userAgent)
-    setIos(isIos)
+    const ua = navigator.userAgent
+    // iPadOS reports itself as a Mac, so a touch screen on "Macintosh" also counts as iOS.
+    const ios = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1)
+    setPhone(ios ? 'ios' : /android/i.test(ua) ? 'android' : null)
     const t = window.setTimeout(() => setShowInstall(true), 4000)
     const done = () => setShowInstall(false)
     window.addEventListener('appinstalled', done)
@@ -75,7 +81,7 @@ export function AppPrompts() {
     }
   }, [user])
 
-  const installVisible = showInstall && (install || ios) && !showNotify
+  const installVisible = showInstall && (install || phone) && !showNotify
   const card =
     'fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[60] mx-auto max-w-md rounded-2xl border-2 border-[#111] bg-white p-4 text-[#111] shadow-[6px_6px_0_#111] md:bottom-6'
   const anim = reduce
@@ -109,24 +115,51 @@ export function AppPrompts() {
               <p className="text-sm text-[#111]/65">Free, one tap from your home screen. No app store needed.</p>
             </div>
           </div>
-          {install ? (
-            <button
-              onClick={async () => {
-                await install.prompt()
-                const { outcome } = await install.userChoice
-                if (outcome !== 'accepted') snooze('ff.install')
-                setInstall(null)
-                setShowInstall(false)
-              }}
-              className="mt-3 w-full rounded-xl border-2 border-[#111] bg-[#ff4d2e] py-3 font-mono text-[11px] font-bold uppercase tracking-wider text-white shadow-[3px_3px_0_#111] transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
-            >
-              Install app
-            </button>
-          ) : (
-            <p className="mt-3 flex flex-wrap items-center gap-1.5 rounded-xl bg-[#f4efe6] px-3 py-2.5 text-sm">
-              Tap <Share size={16} className="text-[#0a84ff]" aria-label="Share" /> below, then
-              <SquarePlus size={16} aria-hidden="true" /> <b>Add to Home Screen</b>
-            </p>
+          <button
+            onClick={async () => {
+              if (!install) return setSteps((v) => !v)
+              await install.prompt()
+              const { outcome } = await install.userChoice
+              if (outcome !== 'accepted') snooze('ff.install')
+              setInstall(null)
+              setShowInstall(false)
+            }}
+            aria-expanded={install ? undefined : steps}
+            className="mt-3 w-full rounded-xl border-2 border-[#111] bg-[#ff4d2e] py-3 font-mono text-[11px] font-bold uppercase tracking-wider text-white shadow-[3px_3px_0_#111] transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+          >
+            {install ? 'Install app' : steps ? 'Hide steps' : 'Install app'}
+          </button>
+          {!install && steps && (
+            <ol className="mt-3 space-y-2 rounded-xl bg-[#f4efe6] p-3 text-sm">
+              {phone === 'ios' ? (
+                <>
+                  <li className="flex items-start gap-2">
+                    <b className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[#111] text-[10px] text-white">1</b>
+                    <span className="leading-relaxed">Tap <Share size={15} className="inline align-[-2px] text-[#0a84ff]" aria-label="Share" /> <b>Share</b> in the browser bar
+                    (in Safari it may be under <b>•••</b>).</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <b className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[#111] text-[10px] text-white">2</b>
+                    <span className="leading-relaxed">Scroll down, tap <SquarePlus size={15} className="inline align-[-2px]" aria-hidden="true" /> <b>Add to Home Screen</b>.</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <b className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[#111] text-[10px] text-white">3</b>
+                    <span className="leading-relaxed">Tap <b>Add</b>. FlatFit appears with its logo.</span>
+                  </li>
+                </>
+              ) : (
+                <>
+                  <li className="flex items-start gap-2">
+                    <b className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[#111] text-[10px] text-white">1</b>
+                    <span className="leading-relaxed">Tap the browser menu <b>⋮</b> (top or bottom right).</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <b className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[#111] text-[10px] text-white">2</b>
+                    <span className="leading-relaxed">Tap <b>Install app</b> or <b>Add to Home screen</b>, then <b>Install</b>.</span>
+                  </li>
+                </>
+              )}
+            </ol>
           )}
         </motion.div>
       )}

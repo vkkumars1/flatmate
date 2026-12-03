@@ -28,22 +28,25 @@ const tabs = [
 /** Live match count for the Matches tab badge. It refetches on socket match, block and unblock events. */
 function useMatchCount() {
   const user = useAuthStore((s) => s.user)
-  const { data, mutate } = useSWR(
-    user ? ['match-count', user.id] : null,
-    // Matches with something new to read (a fresh match says hi within seconds), shown as a red badge.
-    async () => (await getMatches()).filter((m: { unreadCount?: number }) => (m.unreadCount ?? 0) > 0).length,
-    { refreshInterval: 30000 },
-  )
+  // Same cache key as the Matches page, so the list and the badge share one request instead of two.
+  const { data, mutate } = useSWR(user ? ['matches'] : null, () => getMatches(), {
+    refreshInterval: 30000,
+    dedupingInterval: 1500,
+  })
   // Refresh the count whenever a match is made, or someone is blocked or unblocked.
   useEffect(() => {
     if (!user) return
     const socket = getSocket()
+    // A burst of events (a reply, then a read receipt) becomes one refetch.
+    let timer = 0
     const refresh = () => {
-      void mutate()
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => void mutate(), 800)
     }
     const events = ['match', 'message', 'read', 'blocked', 'unblocked']
     for (const event of events) socket.on(event, refresh)
     return () => {
+      window.clearTimeout(timer)
       for (const event of events) socket.off(event, refresh)
     }
   }, [user, mutate])
@@ -52,7 +55,8 @@ function useMatchCount() {
   useEffect(() => {
     if (user) void mutate()
   }, [pathname, user, mutate])
-  return user ? (data ?? 0) : 0
+  // Matches with something new to read (a fresh match says hi within seconds), shown as a red badge.
+  return user ? (data ?? []).filter((m: { unreadCount?: number }) => (m.unreadCount ?? 0) > 0).length : 0
 }
 
 /** Small red badge with the match count. Hidden when the count is zero, capped at 99+. */
@@ -99,9 +103,8 @@ function AuthButton() {
 }
 
 /** Desktop top bar with the logo, the Discover, Matches and Profile links, and the auth button. */
-function Navbar() {
+function Navbar({ matchCount }: { matchCount: number }) {
   const pathname = usePathname()
-  const matchCount = useMatchCount()
   return (
     <header className="mx-auto flex w-full max-w-7xl items-center justify-between border-b border-[#111]/15 px-4 py-3 sm:px-5 md:px-8 md:py-5">
       <Link href="/" className="font-display text-3xl font-extrabold tracking-[-.08em]">
@@ -133,14 +136,15 @@ function Navbar() {
 }
 
 /** Mobile bottom tab bar. Hidden during onboarding so the user can focus on the steps. */
-function TabBar() {
+function TabBar({ matchCount }: { matchCount: number }) {
   const pathname = usePathname()
-  const matchCount = useMatchCount()
   if (pathname.startsWith('/onboarding')) return null
   return (
+    // A solid bar pinned to the bottom edge, like a native app. Its ::after "skirt" covers the strip below it
+    // where iPhone Safari's floating toolbar lets page content show through.
     // A solid bar pinned to the bottom edge, like a native app. The page reserves exactly its height
     // (see AppShell), so content always ends above it and nothing scrolls underneath.
-    <nav className="fixed inset-x-0 bottom-0 z-40 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-3 border-t-2 border-[#111] bg-[#f4efe6] pb-[env(safe-area-inset-bottom)] md:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-40 grid after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-[50vh] after:bg-[#f4efe6] h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-3 border-t-2 border-[#111] bg-[#f4efe6] pb-[env(safe-area-inset-bottom)] md:hidden">
       {tabs.map(({ label, href, icon: Icon }) => {
         const active = pathname.startsWith(href)
         return (
@@ -176,6 +180,8 @@ function TabBar() {
 /** Page layout used by all app routes: navbar, guarded page content, and mobile tab bar. */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const reduce = useReducedMotion()
+  // One badge count for both bars (it used to be two hooks, so every chat message refetched twice).
+  const matchCount = useMatchCount()
   // Turn on Lenis smooth scrolling, unless the user prefers reduced motion.
   // Inner scroll areas (chat, filter list) scroll themselves. While an overlay marked data-scroll-lock is open,
   // Lenis steps aside and the page behind stays still (see globals.css).
@@ -203,7 +209,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // sound twice and left a permanent CSS perspective, which breaks position:fixed overlays (match popup, paywall).
   return (
     <div className="min-h-screen overflow-x-hidden">
-      <Navbar />
+      <Navbar matchCount={matchCount} />
       {/* On phones, leave room for the tab bar so the end of every page sits right above it */}
       <main className={showTabs ? 'pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0' : ''}>
         <AuthGate>{children}</AuthGate>
@@ -212,7 +218,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <MatchRequests />
       {/* Install app and notification pop-ups */}
       <AppPrompts />
-      <TabBar />
+      <TabBar matchCount={matchCount} />
     </div>
   )
 }

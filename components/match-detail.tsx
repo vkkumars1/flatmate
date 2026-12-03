@@ -56,7 +56,9 @@ type Match = {
   unreadCount: number
 }
 // One chat message.
-type Message = { id: string; senderId: string; text: string; createdAt: string }
+// `key` stays the same when a just-sent message gets its real id from the server, so the bubble does not re-animate.
+// `pending` is true until the server has saved it.
+type Message = { id: string; senderId: string; text: string; createdAt: string; key?: string; pending?: boolean }
 
 // Quick starter questions shown above the message box. Tapping one fills the input.
 const icebreakers = ['What time do you sleep?', 'Do you cook?', 'Weekend guests okay?']
@@ -127,7 +129,6 @@ function ChatTab({ matchId, name }: { matchId: string; name: string }) {
   const [text, setText] = useState('')
   const [typing, setTyping] = useState(false)
   const [read, setRead] = useState(false)
-  const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   // True until the first batch of messages has arrived (or failed), so placeholders can show.
   const [loadingChat, setLoadingChat] = useState(true)
@@ -156,9 +157,15 @@ function ChatTab({ matchId, name }: { matchId: string; name: string }) {
       if (message.matchId !== matchId) return
       // A small buzz when the other person writes to us.
       if (message.senderId !== currentUserId) haptic(10)
-      setMessages((current) =>
-        current.some((item) => item.id === message.id) ? current : [...current, message],
-      )
+      setMessages((current) => {
+        if (current.some((item) => item.id === message.id)) return current
+        // My own message can come back on the socket before the send request answers: swap it for the pending copy.
+        const temp = current.findIndex((item) => item.pending && item.senderId === message.senderId && item.text === message.text)
+        if (temp < 0) return [...current, message]
+        const next = [...current]
+        next[temp] = { ...message, key: current[temp].key }
+        return next
+      })
       socket.emit('read', { matchId })
     }
     // The other person read our messages.
@@ -201,24 +208,33 @@ function ChatTab({ matchId, name }: { matchId: string; name: string }) {
 
   // Send a message after checking it with the chat schema.
   // We skip duplicates because the socket may deliver the same message.
+  // The bubble shows at once (marked "Sending…") and the box clears, so typing the next message never waits on
+  // the network. When the server answers, the bubble gets its real id; if it fails, it is removed and the text
+  // goes back in the box.
   async function submit(value = text) {
     const parsed = chatSchema.safeParse(value)
-    if (!parsed.success || sending) return
+    if (!parsed.success || !currentUserId) return
     haptic(8)
     setFlights((count) => count + 1)
-    setSending(true)
     setError('')
+    setText('')
+    setRead(false)
+    const tempId = `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    setMessages((current) => [
+      ...current,
+      { id: tempId, key: tempId, senderId: currentUserId, text: parsed.data, createdAt: new Date().toISOString(), pending: true },
+    ])
     try {
-      const message = await sendMessage(matchId, parsed.data)
+      const message = (await sendMessage(matchId, parsed.data)) as Message
       setMessages((current) =>
-        current.some((item) => item.id === message.id) ? current : [...current, message as Message],
+        current.some((item) => item.id === message.id)
+          ? current.filter((item) => item.id !== tempId)
+          : current.map((item) => (item.id === tempId ? { ...message, key: tempId } : item)),
       )
-      setRead(false)
-      setText('')
     } catch (cause) {
+      setMessages((current) => current.filter((item) => item.id !== tempId))
+      setText((now) => now || parsed.data)
       setError(cause instanceof Error ? cause.message : 'Message could not be sent.')
-    } finally {
-      setSending(false)
     }
   }
 
@@ -238,7 +254,7 @@ function ChatTab({ matchId, name }: { matchId: string; name: string }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
-      <div className="flex min-h-[560px] flex-col border-2 border-[#111] bg-white">
+      <div className="flex flex-col border-2 border-[#111] bg-white md:min-h-[560px]">
         {/* Message list */}
         {/* Scrolls on its own; the top and bottom edges fade out so messages glide in and out of view */}
         <div
@@ -247,7 +263,7 @@ function ChatTab({ matchId, name }: { matchId: string; name: string }) {
             const el = event.currentTarget
             nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120
           }}
-          className="chat-scroll h-[60dvh] min-h-[320px] space-y-4 overflow-y-auto overscroll-contain scroll-smooth p-4 md:h-[62vh] md:p-6"
+          className="chat-scroll h-[calc(100dvh-20rem)] min-h-[240px] space-y-3 overflow-y-auto overscroll-contain scroll-smooth p-3 md:h-[62vh] md:space-y-4 md:p-6"
           aria-live="polite"
           aria-busy={loadingChat}
         >
@@ -261,7 +277,7 @@ function ChatTab({ matchId, name }: { matchId: string; name: string }) {
           {messages.map((message) => {
             const mine = message.senderId === currentUserId
             return (
-              <div key={message.id} className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
+              <div key={message.key ?? message.id} className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
                 {/* The bubble springs out of its tail corner. Messages from the first load just appear. */}
                 <motion.p
                   initial={
@@ -278,7 +294,12 @@ function ChatTab({ matchId, name }: { matchId: string; name: string }) {
                 >
                   {message.text}
                 </motion.p>
-                {message.id === lastMineId && <ReadReceipt read={read} />}
+                {message.id === lastMineId &&
+                  (message.pending ? (
+                    <span className="mt-1 font-mono text-[9px] uppercase tracking-wider text-[#111]/45">Sending…</span>
+                  ) : (
+                    <ReadReceipt read={read} />
+                  ))}
               </div>
             )
           })}
@@ -335,7 +356,7 @@ function ChatTab({ matchId, name }: { matchId: string; name: string }) {
             {/* Send button: squashes when pressed, and the icon flies off and comes back on each send. */}
             <motion.button
               type="submit"
-              disabled={sending || !text.trim()}
+              disabled={!text.trim()}
               aria-label="Send message"
               whileTap={reduce ? undefined : { scaleX: 1.08, scaleY: 0.86 }}
               transition={spring.snappy}
@@ -933,7 +954,7 @@ export function MatchDetail({ matchId }: { matchId: string }) {
       </main>
     )
   return (
-    <main className="mx-auto min-h-screen max-w-6xl px-5 pb-8 pt-8 md:px-8 md:pt-12">
+    <main className="mx-auto min-h-screen max-w-6xl px-3 pb-4 pt-4 sm:px-5 md:px-8 md:pb-8 md:pt-12">
       {/* Back link */}
       <Link
         href="/matches"
@@ -943,26 +964,26 @@ export function MatchDetail({ matchId }: { matchId: string }) {
       </Link>
       {/* Header: avatar, name, score and Block button. The avatar and name rise in one after the other. */}
       <motion.div
-        className="mt-8 flex flex-wrap items-end justify-between gap-5 border-b-2 border-[#111] pb-6"
+        className="mt-3 flex flex-wrap items-end justify-between gap-3 border-b-2 border-[#111] pb-3 md:mt-8 md:gap-5 md:pb-6"
         variants={stagger(0.08)}
         initial="hidden"
         animate="show"
       >
-        <div className="flex min-w-0 items-center gap-4">
+        <div className="flex min-w-0 items-center gap-3 md:gap-4">
           <motion.div variants={reduce ? fade : rise} className="shrink-0">
             <Avatar
               src={match.otherUser.avatar}
               seed={match.otherUser.id}
               gender={match.otherUser.gender}
               name={match.otherUser.name}
-              className="size-20 rounded-2xl border-2 border-[#111] bg-[#c8ff3d]"
+              className="size-12 rounded-xl border-2 border-[#111] bg-[#c8ff3d] md:size-20 md:rounded-2xl"
             />
           </motion.div>
           <motion.div variants={reduce ? fade : rise} className="min-w-0">
             <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#ff4d2e]">
               {match.otherUser.occupation} / {match.otherUser.city}
             </p>
-            <h1 className="mt-2 font-display text-6xl leading-none">
+            <h1 className="mt-1 truncate font-display text-3xl leading-none sm:text-5xl md:mt-2 md:text-6xl">
               {match.otherUser.name}
               <span className="text-[#ff4d2e]">.</span>
             </h1>
@@ -972,7 +993,7 @@ export function MatchDetail({ matchId }: { matchId: string }) {
           {/* The match badge pops in last. */}
           <motion.div
             variants={reduce ? fade : pop}
-            className="flex items-center gap-2 border-2 border-[#111] bg-[#c8ff3d] px-4 py-3 font-mono text-[10px] font-black uppercase"
+            className="flex items-center gap-2 border-2 border-[#111] bg-[#c8ff3d] px-3 py-2 font-mono text-[10px] font-black uppercase md:px-4 md:py-3"
           >
             <Sparkles size={16} /> {match.score}% match
           </motion.div>
@@ -980,7 +1001,7 @@ export function MatchDetail({ matchId }: { matchId: string }) {
             type="button"
             onClick={() => setConfirmBlock(true)}
             disabled={blocking}
-            className="flex items-center gap-2 border-2 border-[#111] bg-white px-4 py-3 font-mono text-[10px] font-black uppercase transition hover:bg-[#111] hover:text-white disabled:opacity-50"
+            className="flex items-center gap-2 border-2 border-[#111] bg-white px-3 py-2 font-mono text-[10px] font-black uppercase transition md:px-4 md:py-3 hover:bg-[#111] hover:text-white disabled:opacity-50"
           >
             {blocking ? <Spinner /> : <Ban size={15} />} {blocking ? 'Blocking…' : 'Block'}
           </button>
@@ -988,7 +1009,7 @@ export function MatchDetail({ matchId }: { matchId: string }) {
             type="button"
             onClick={() => setConfirmReport(true)}
             disabled={blocking}
-            className="flex items-center gap-2 border-2 border-[#111] bg-white px-4 py-3 font-mono text-[10px] font-black uppercase text-[#a32f1d] transition hover:bg-[#a32f1d] hover:text-white disabled:opacity-50"
+            className="flex items-center gap-2 border-2 border-[#111] bg-white px-3 py-2 md:px-4 md:py-3 font-mono text-[10px] font-black uppercase text-[#a32f1d] transition hover:bg-[#a32f1d] hover:text-white disabled:opacity-50"
           >
             <Flag size={15} /> Report
           </button>
@@ -1027,7 +1048,7 @@ export function MatchDetail({ matchId }: { matchId: string }) {
         }}
       />
       {/* Tabs. The black active block slides to the tab you pick. */}
-      <div className="mt-6 flex gap-1 border-b-2 border-[#111]">
+      <div className="mt-3 flex gap-1 border-b-2 border-[#111] md:mt-6">
         {tabs.map((item) => (
           <button
             key={item}
@@ -1049,7 +1070,7 @@ export function MatchDetail({ matchId }: { matchId: string }) {
         ))}
       </div>
       {/* Content of the active tab. It slides in from the direction of the tab you picked. */}
-      <div className="mt-8">
+      <div className="mt-3 md:mt-8">
         <AnimatePresence mode="wait" custom={tabDirection} initial={false}>
           <motion.div
             key={tab}
