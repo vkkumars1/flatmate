@@ -1,6 +1,7 @@
 // Session helpers: restore the session on page load, refresh tokens, and log out.
 // It also keeps a simple saved session for demo mode, when there is no backend.
 
+import { disablePushLocally } from './push'
 import {
   api,
   getApiUrl,
@@ -67,6 +68,7 @@ export async function logout() {
  * Other open tabs notice the storage being cleared and log out too (see watchForLogoutInOtherTabs).
  */
 export async function wipeBrowserSession() {
+  await disablePushLocally()
   setAccessToken(null)
   disconnectSocket()
   useAuthStore.getState().clearSession()

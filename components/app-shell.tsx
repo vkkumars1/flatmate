@@ -14,6 +14,7 @@ import { getMatches } from '@/lib/mock-api'
 import { getSocket } from '@/lib/socket'
 import { AuthGate } from './auth-gate'
 import { MatchRequests } from './match-requests'
+import { AppPrompts } from './app-prompts'
 import { useAuthStore } from '@/store/auth'
 import { logout } from '@/lib/auth-api'
 
@@ -209,6 +210,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
       {/* Live "match request from ..." pop-up, on every page */}
       <MatchRequests />
+      {/* Install app and notification pop-ups */}
+      <AppPrompts />
       <TabBar />
     </div>
   )
